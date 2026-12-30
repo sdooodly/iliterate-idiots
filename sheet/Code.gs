@@ -1,5 +1,5 @@
 /**
- * Illeterate Idiots: the bit between the website and the Google Sheet.
+ * Iliterate Idiots: the bit between the website and the Google Sheet.
  * Paste into Extensions > Apps Script, run setup() once, then deploy as a web app.
  */
 const TABS = {

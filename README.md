@@ -1,4 +1,4 @@
-# Illeterate Idiots
+# Iliterate Idiots
 
 The book club's page: this year's reading list, votes for the readers' choice months, and who's in the club.
 
