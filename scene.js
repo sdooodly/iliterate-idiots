@@ -9,6 +9,8 @@ const scene = (() => {
   let W = 0, H = 0, ground = 0, lamp = { x: 0, y: 0 };
   let still = calm.matches;
   let share = 0, glow = 0, dawn = 0, dawnTarget = 0;
+  let red = 0, redTarget = 0; // how many people missed the last book, 0 to 1
+  let night = 0, nightTarget = 0; // how far the moon has crossed the sky, east (left) to west (right)
   let dimmed = -9999;
   let sharp = 2, slow = 0, seen = 0;
   let trees = [], stars = [], start = performance.now(), last = 0;
@@ -40,6 +42,17 @@ const scene = (() => {
     const c = current.getBoundingClientRect();
     lamp.x = c.left + c.width / 2;
     lamp.y = wide ? H * 0.17 : Math.min(welcome.offsetTop + welcome.offsetHeight + 24, H * 0.56);
+    // On phones the moon crosses between the lamp and the book. On wide screens it has the whole sky.
+    if (wide) {
+      const title = document.createRange(), block = welcome.getBoundingClientRect();
+      const right = Math.max(...[...welcome.children].map((e) => { const q = document.createRange(); q.selectNodeContents(e); return q.getBoundingClientRect().right; }));
+      title.selectNodeContents(document.querySelector("h1"));
+      const short = H < 520;
+      sky = { x0: short ? right + 24 : W * 0.04, x1: W * 0.97, top: H * 0.09, low: H * 0.58, r: short ? 13 : 23, text: { left: block.left, right, top: title.getBoundingClientRect().top + scrollY } };
+    } else {
+      sky = { x0: 14, x1: W - 14, top: lamp.y + 62, low: Math.max(lamp.y + 120, document.getElementById("current").getBoundingClientRect().top + scrollY - 6), r: 15, text: null };
+    }
+    words = document.getElementById("current").getBoundingClientRect().top + scrollY;
     seed = 11;
     trees = [];
     for (const [far, count] of [[1, Math.ceil(W / 58)], [0, Math.ceil(W / 92)]]) {
@@ -55,8 +68,14 @@ const scene = (() => {
   // A cone, a halo at the bulb and a pool on the road, worked out pixel by pixel.
   // The speck of noise stops the soft fades from showing as bands.
   const FULL = 1.12;
-  const light = document.createElement("canvas");
+  const light = document.createElement("canvas"), ember = document.createElement("canvas"), extra = document.createElement("canvas");
   function paintLight() {
+    tintLight(light, 200, 112);
+    tintLight(ember, 84, 44);
+    tintLight(extra, 206, 120, true);
+  }
+  // The extra light of a well-read club fades out above the book's name, so the words stay easy to read.
+  function tintLight(light, green, blue, high = false) {
     const w = (light.width = Math.max(1, Math.ceil(W / 2))), h = (light.height = Math.max(1, Math.ceil(H / 2)));
     const pen = light.getContext("2d"), image = pen.createImageData(w, h), px = image.data;
     const bulb = lamp.y + 13, reach = Math.min(W * 0.56, 285), drop = ground - bulb;
@@ -64,7 +83,8 @@ const scene = (() => {
     for (let j = 0, i = 0; j < h; j++) {
       const dy = j * 2 - bulb, v = dy / drop;
       const half = 20 + (reach - 20) * v;
-      const strength = v < 0.4 ? 0.72 - 0.34 * ease(v / 0.4) : 0.38 - 0.1 * (v - 0.4);
+      let strength = v < 0.4 ? 0.72 - 0.34 * ease(v / 0.4) : 0.38 - 0.1 * (v - 0.4);
+      if (high) strength *= 1.25 * ease((words - 14 - j * 2) / (drop * 0.5));
       for (let k = 0; k < w; k++, i += 4) {
         const dx = k * 2 - lamp.x;
         const cone = v >= 0 && v <= 1 ? strength * ease((1 - Math.abs(dx) / half) / 0.75) * ease(dy / 5) : 0;
@@ -74,8 +94,8 @@ const scene = (() => {
         const a = 1 - (1 - cone) * (1 - halo) * (1 - pool);
         if (a < 0.002) continue;
         px[i] = 255;
-        px[i + 1] = 200 + 28 * halo;
-        px[i + 2] = 112 + 60 * halo;
+        px[i + 1] = green + 28 * halo;
+        px[i + 2] = blue + 60 * halo;
         px[i + 3] = a * 255 + Math.random() - 0.5;
       }
     }
@@ -91,9 +111,65 @@ const scene = (() => {
     return { gust, at: (p) => Math.sin(t * 0.9 + p) * 0.014 + Math.sin(t * 2.3 + p * 2) * 0.006 + gust * (0.05 + Math.sin(t * 5 + p) * 0.012) };
   }
 
+  // The real moon: Meeus, Astronomical Algorithms, ch. 48. Returns the angle between sun and moon,
+  // 0 at new moon, 180 at full, and whether it is growing.
+  function moonPhase(date) {
+    const T = (date.getTime() / 86400000 + 2440587.5 - 2451545) / 36525, rad = Math.PI / 180;
+    const D = 297.8501921 + 445267.1114034 * T, M = 357.5291092 + 35999.0502909 * T, N = 134.9633964 + 477198.8675055 * T;
+    const s = (a) => Math.sin(a * rad);
+    const angle = D + 6.289 * s(N) - 2.1 * s(M) + 1.274 * s(2 * D - N) + 0.658 * s(2 * D) + 0.214 * s(2 * N) + 0.11 * s(D);
+    const e = ((angle % 360) + 360) % 360;
+    return { angle: e, lit: (1 - Math.cos(e * rad)) / 2, growing: e < 180 };
+  }
+
+  // Seen from India, looking south: the moon rises on the left and sets on the right,
+  // and a growing moon is lit on its right side.
+  const seas = [[-0.3, -0.25, 0.3], [0.2, -0.35, 0.2], [0.34, 0.02, 0.17], [-0.42, 0.22, 0.2], [0.02, 0.45, 0.13]];
+  let words = 0; // where the book's name begins
+  let sky = { x0: 0, x1: 0, top: 0, low: 0, r: 15, text: null };
+  function drawMoon() {
+    const { x0, x1, top, low, r, text } = sky;
+    const a = Math.PI * (0.11 + 0.78 * night), mid = (x0 + x1) / 2;
+    const x = mid - ((x1 - x0) / 2) * Math.cos(a);
+    let y = low - (low - top) * Math.sin(a) ** 0.42;
+    // Keep clear of the title.
+    if (text && x + r > text.left - 14 && x - r < text.right && y + r > text.top - 8) y = Math.max(r + 4, text.top - r - 8);
+    const { angle, growing } = moonPhase(new Date());
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = 1 - dawn * 0.45;
+    const glowing = ctx.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 3);
+    glowing.addColorStop(0, "rgba(214,226,232,.16)");
+    glowing.addColorStop(1, "rgba(214,226,232,0)");
+    ctx.fillStyle = glowing;
+    ctx.fillRect(-r * 3, -r * 3, r * 6, r * 6);
+    ctx.rotate(-(Math.PI / 2 - a) * 0.8); // it tips over as it crosses, as it does in the tropics
+    ctx.fillStyle = rgb(mix([28, 50, 62], [82, 66, 98], dawn));
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.fill();
+    // The lit part: half the disc, plus or minus the curve of the shadow's edge.
+    const edge = Math.cos((angle * Math.PI) / 180) * r;
+    if (!growing) ctx.scale(-1, 1);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+    ctx.ellipse(0, 0, Math.abs(edge), r, 0, Math.PI / 2, -Math.PI / 2, edge > 0);
+    ctx.fillStyle = "#efe7cf";
+    ctx.fill();
+    ctx.clip();
+    if (!growing) ctx.scale(-1, 1);
+    ctx.fillStyle = "rgba(150,146,130,.38)";
+    for (const [sx, sy, sr] of seas) {
+      ctx.beginPath();
+      ctx.arc(sx * r, sy * r, sr * r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawTree(tree, bend) {
     const { s, x } = tree;
-    const near = Math.max(0, 1 - Math.abs(x - lamp.x) / (H * 0.42)) * (1 - dawn) * glow;
+    const near = Math.max(0, 1 - Math.abs(x - lamp.x) / (H * 0.42)) * (1 - dawn) * Math.min(glow, 0.65);
     const base = mix(tree.far ? [19, 44, 54] : [27, 58, 64], tree.far ? [74, 52, 74] : [48, 36, 56], dawn);
     ctx.fillStyle = rgb(mix(base, [122, 112, 66], near * (tree.far ? 0.3 : 0.45)));
     ctx.save();
@@ -115,10 +191,12 @@ const scene = (() => {
     const t = still ? 12 : (now - start) / 1000;
     ctx.clearRect(0, 0, W, H);
     dawn += (dawnTarget - dawn) * (still ? 1 : 0.015);
-    glow += (0.62 + share * 0.5 - glow) * (still ? 1 : 0.04);
+    glow += ((0.58 + share * 0.54) * (1 - redTarget * 0.25) - glow) * (still ? 1 : 0.04);
+    red += (redTarget * 0.9 - red) * (still ? 1 : 0.03);
+    night += (nightTarget - night) * (still ? 1 : 0.02);
 
     // The bulb catches on arrival, then only wavers.
-    let power = glow * (1 - dawn * 0.85);
+    let power = glow * (1 - Math.max(0, dawn - 0.3) * 1.2);
     if (!still) {
       if (t < 1.5) power *= t < 0.35 ? 0 : t < 0.6 ? 0.55 : t < 0.95 ? 0.12 : Math.min(1, 0.4 + (t - 0.95) * 1.1);
       power *= 0.965 + Math.sin(t * 1.7) * 0.02 + Math.sin(t * 7.3) * Math.sin(t * 0.6) * 0.025;
@@ -135,6 +213,8 @@ const scene = (() => {
       ctx.fill();
     }
 
+    drawMoon();
+
     const air = wind(t);
     for (const tree of trees) drawTree(tree, still ? 0 : air.at(tree.p));
     ctx.fillStyle = rgb(mix([4, 9, 13], [38, 27, 38], dawn));
@@ -145,8 +225,17 @@ const scene = (() => {
 
     // The light is painted once in layout() and only dimmed or brightened here.
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = Math.min(1, power / FULL);
+    const BASE = 0.6, strength = Math.min(power, BASE) / FULL;
+    ctx.globalAlpha = strength * (1 - red);
     ctx.drawImage(light, 0, 0, W, H);
+    if (red > 0.01) {
+      ctx.globalAlpha = strength * red;
+      ctx.drawImage(ember, 0, 0, W, H);
+    }
+    if (power > BASE) {
+      ctx.globalAlpha = Math.min(1, (power - BASE) * 1.7);
+      ctx.drawImage(extra, 0, 0, W, H);
+    }
     ctx.globalAlpha = 1;
 
     for (const d of dust) {
@@ -171,7 +260,7 @@ const scene = (() => {
     ctx.stroke();
     ctx.fillStyle = ctx.strokeStyle;
     ctx.fillRect(pole - 7, ground - 12, 14, 12);
-    ctx.fillStyle = `rgba(255,243,209,${Math.min(1, 0.25 + power)})`;
+    ctx.fillStyle = rgb(mix([255, 243, 209], [255, 150, 110], red), Math.min(1, 0.25 + power));
     ctx.beginPath();
     ctx.ellipse(x, y + 10, 18, 6, 0, 0, TAU);
     ctx.fill();
@@ -193,7 +282,7 @@ const scene = (() => {
         ctx.save();
         ctx.translate(mx, my);
         ctx.rotate(Math.sin(u * 2 + m.p) * 0.7);
-        ctx.fillStyle = `rgba(255,246,220,${0.95 * (1 - dawn) * Math.min(1, power * 1.6)})`;
+        ctx.fillStyle = `rgba(255,246,220,${0.95 * Math.min(1, (1 - dawn) * 1.7) * Math.min(1, power * 1.6)})`;
         ctx.beginPath();
         ctx.ellipse(-m.size * 0.8 * flap, 0, m.size * flap, m.size * 0.75, 0.5, 0, TAU);
         ctx.ellipse(m.size * 0.8 * flap, 0, m.size * flap, m.size * 0.75, -0.5, 0, TAU);
@@ -260,7 +349,7 @@ const scene = (() => {
     follow();
   }
   function follow() {
-    root.style.setProperty("--fade", Math.max(0, 1 - scrollY / (innerHeight * 0.45)).toFixed(3));
+    root.style.setProperty("--fade", Math.max(0, 1 - scrollY / (innerHeight * 0.35)).toFixed(3));
     if (still) {
       thread.style.clipPath = "none";
       return;
@@ -318,11 +407,18 @@ const scene = (() => {
   return {
     write,
     dim() { dimmed = performance.now(); },
-    // share: how much of the year the whole club has read, 0 to 1. finished: this member has read all twelve.
-    mood(clubShare, finished) {
+    moonPhase,
+    // share: how much of the year the whole club has read, 0 to 1.
+    // moon: how far through its night the moon is. missed: the part of the club that missed the last book.
+    // done: the year is finished, for this member or for everyone.
+    mood({ share: clubShare, moon, missed, done }) {
       share = clubShare;
-      dawnTarget = finished ? 1 : 0;
-      root.classList.toggle("dawned", finished);
+      redTarget = missed;
+      if (moon < nightTarget) night = 0; // a new night starts in the east
+      nightTarget = moon;
+      dawnTarget = done ? 1 : clubShare * 0.3;
+      root.style.setProperty("--dawn", dawnTarget);
+      root.classList.toggle("dawned", done);
       if (still) draw(performance.now());
     },
   };

@@ -172,9 +172,26 @@ function renderHello() {
   if (name || !key || status !== "loading") scene.write(`Hello, ${name || "reader"}`);
   const user = me();
   const count = (m) => state.books.filter((b) => m.done.includes(b.month)).length;
-  const total = state.members.length * state.books.length;
-  const club = total ? state.members.reduce((sum, m) => sum + count(m), 0) / total : 0;
-  scene.mood(club, Boolean(user) && count(user) === state.books.length);
+  const people = state.members.length;
+  const read = state.members.reduce((sum, m) => sum + count(m), 0);
+  const share = people ? read / (people * state.books.length) : 0;
+  scene.mood({
+    share,
+    // Every book anyone finishes moves the moon. It crosses the sky once for every book per person.
+    moon: read ? ((read - 1) % people + 1) / people : 0,
+    missed: missed(),
+    done: share === 1 || (Boolean(user) && count(user) === state.books.length),
+  });
+}
+
+// The part of the club that hasn't finished the last month's book. January and February are the
+// leisure period, so nobody can fall behind before March.
+function missed() {
+  const [y, m] = state.today.split("-").map(Number);
+  if (!state.members.length || y < YEAR || (y === YEAR && m < 3)) return 0;
+  const over = state.books.slice(0, y > YEAR ? 12 : m - 1).filter((b) => b.book);
+  const last = over[over.length - 1];
+  return last ? state.members.filter((p) => !p.done.includes(last.month)).length / state.members.length : 0;
 }
 
 function icon(id, className) {
