@@ -49,6 +49,7 @@ function takeKey() {
   const found = location.hash.match(/^#me=([a-z0-9]+)$/i);
   if (!found) return false;
   key = found[1];
+  remember.set("name", "");
   remember.set("key", key);
   history.replaceState(null, "", location.pathname + location.search);
   return true;
@@ -114,6 +115,16 @@ function renderCurrent() {
     el("p", {}, b.book ? b.author : b.genre),
     next ? el("p", { className: "next" }, `Then ${next.book || `your pick of ${next.genre.toLowerCase()}`} in ${next.month}`) : null
   );
+}
+
+// The name is kept on the device too, so the greeting doesn't wait for the sheet.
+function renderHello() {
+  if (status === "ready") remember.set("name", state.me);
+  const name = key ? remember.get("name") : "";
+  const user = me();
+  const n = user ? state.books.filter((b) => user.done.includes(b.month)).length : 0;
+  $("hello").hidden = !name;
+  $("hello").textContent = `Hello, ${name}!` + (n ? ` ${n} of ${state.books.length} books done.` : "");
 }
 
 function renderBooks() {
@@ -215,6 +226,7 @@ function postPanel() {
 }
 
 function renderProgress(note = "", bad = false, focus = "") {
+  renderHello();
   const box = $("progress-body");
   const hadFocus = focus && box.contains(document.activeElement);
   const lead = el("p", { className: "lead" }, "Tap a book when you finish it. No deadlines and no judgment.");
