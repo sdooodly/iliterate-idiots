@@ -48,7 +48,7 @@ const scene = (() => {
       const right = Math.max(...[...welcome.children].map((e) => { const q = document.createRange(); q.selectNodeContents(e); return q.getBoundingClientRect().right; }));
       title.selectNodeContents(document.querySelector("h1"));
       const short = H < 520;
-      sky = { x0: short ? right + 24 : W * 0.04, x1: W * 0.97, top: Math.max(H * 0.09, document.querySelector("nav").offsetHeight + (short ? 13 : 23) + 6), low: H * 0.58, r: short ? 13 : 23, text: { left: block.left, right, top: title.getBoundingClientRect().top + scrollY } };
+      sky = { x0: short ? right + 24 : W * 0.04, x1: W * 0.97, top: Math.max(H * 0.09, document.querySelector(".bar").offsetHeight + (short ? 13 : 23) + 6), low: H * 0.58, r: short ? 13 : 23, text: { left: block.left, right, top: title.getBoundingClientRect().top + scrollY } };
     } else {
       sky = { x0: 14, x1: W - 14, top: lamp.y + 62, low: Math.max(lamp.y + 120, document.getElementById("current").getBoundingClientRect().top + scrollY - 6), r: 15, text: null };
     }
@@ -378,19 +378,12 @@ const scene = (() => {
     else requestAnimationFrame(glide);
   }
 
-  // The greeting is written across the page the first time it comes into view.
-  const hello = document.getElementById("hello");
-  new IntersectionObserver(([entry], watcher) => {
-    if (!entry.isIntersecting) return;
-    watcher.disconnect();
-    if (!still && hello.animate) hello.animate([{ clipPath: "inset(-20% 100% -20% 0)" }, { clipPath: "inset(-20% -5% -20% 0)" }], { duration: 1300, easing: "ease-in-out" });
-  }, { rootMargin: "0px 0px -15% 0px" }).observe(hello);
-
   const button = document.getElementById("motion");
   function setStill(value) {
     still = value;
     root.classList.toggle("still", still);
-    button.textContent = still ? "Play motion" : "Pause motion";
+    button.title = still ? "Play motion" : "Pause motion";
+    button.setAttribute("aria-label", button.title);
     if (still) draw(performance.now());
     run();
     follow();

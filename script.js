@@ -169,8 +169,8 @@ $("peek").addEventListener("click", () => peek(!peeking));
 function renderHello() {
   if (status === "ready") remember.set("name", state.me);
   const name = key ? remember.get("name") : "";
-  $("hello").textContent = name ? `Hello, ${name}` : "The reading list";
-  $("here").hidden = !name;
+  $("who").textContent = name;
+  $("account").hidden = !name;
   const user = me();
   const count = (m) => state.books.filter((b) => m.done.includes(b.month)).length;
   const people = state.members.length;
@@ -327,7 +327,6 @@ function redraw(...note) {
 // Everyone in the club, with whoever has read the most first.
 function renderProgress() {
   const box = $("progress-body");
-  $("sign-out").hidden = !key;
   if (status !== "ready") {
     const text = {
       off: "Progress tracking isn't switched on yet.",
@@ -352,7 +351,8 @@ function renderProgress() {
         title: `${b.month}: ${b.book || "not picked yet"}`,
       })));
     dots.setAttribute("aria-hidden", "true");
-    return el("li", {}, el("strong", {}, m.name), dots,
+    const mine = m.name === state.me;
+    return el("li", { className: mine ? "you" : "" }, el("strong", {}, m.name, mine ? el("span", { className: "unseen" }, " (you)") : null), dots,
       el("span", { className: "count" }, String(count(m)), el("span", { className: "unseen" }, ` of ${state.books.length} books${(m.reading || []).length ? ", reading now" : ""}`)));
   });
   const parts = [el("ul", { className: "board" }, letters, ...rows)];
@@ -448,7 +448,6 @@ function renderVote(note = "") {
   }
   const typed = (name, max) => el("input", { name, required: true, maxLength: max, value: draft[name] || "" });
   const suggest = el("form", { className: "panel" },
-    el("h3", {}, "Suggest a book"),
     el("div", { className: "pair" },
       el("label", {}, "Title", typed("title", 120)),
       el("label", {}, "Author", typed("author", 80))),
@@ -482,6 +481,7 @@ function render(note) {
 }
 
 $("sign-out").addEventListener("click", () => {
+  if (!confirm("Sign out on this device? You'll need your personal link to get back in.")) return;
   key = "";
   finished = "";
   remember.set("key", "");
