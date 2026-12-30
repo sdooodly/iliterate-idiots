@@ -6,12 +6,21 @@
     <title>Iliterate idiots, a book club by Sdoo &amp; Ana</title>
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#07131c" />
-    <meta name="description" content="A low effort book club for introverts. Twelve books, no pop quizzes." />
+    <meta name="description" content="A book club started by Sdoo and Ana, under a giant streetlight on an empty road in Rajasthan." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://sdooodly.github.io/iliterate-idiots/" />
+    <meta property="og:title" content="Iliterate idiots, a book club by Sdoo &amp; Ana" />
+    <meta property="og:description" content="A book club started by Sdoo and Ana, under a giant streetlight on an empty road in Rajasthan." />
+    <meta property="og:image" content="https://sdooodly.github.io/iliterate-idiots/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A streetlight glowing over an empty road at night, beside the words Iliterate idiots" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="fonts/manufacturing-consent-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=13" />
-    <script src="config.js?v=13" defer></script>
-    <script src="scene.js?v=13" defer></script>
-    <script src="script.js?v=13" defer></script>
+    <link rel="stylesheet" href="styles.css?v=14" />
+    <script src="config.js?v=14" defer></script>
+    <script src="scene.js?v=14" defer></script>
+    <script src="script.js?v=14" defer></script>
   </head>
   <body>
     <svg width="0" height="0" class="defs" aria-hidden="true">
@@ -44,9 +53,9 @@
         <a href="#vote">Vote</a>
       </nav>
       <div class="welcome">
-        <h1>Iliterate idiots, <span>a book club by Sdoo &amp; Ana</span></h1>
+        <h1>Iliterate idiots</h1>
         <p class="hello"><span id="hello"></span><svg class="quill" id="hello-quill" aria-hidden="true"><use href="#quill" /></svg></p>
-        <p id="intro">A low effort book club for introverts, begun under a giant streetlight on an empty road.</p>
+        <p id="intro">A book club started by Sdoo and Ana, under a giant streetlight on an empty road in Rajasthan.</p>
       </div>
       <div class="current">
         <div id="current" aria-live="polite"></div>
@@ -60,8 +69,8 @@
 
       <section class="page" id="books">
         <h2>The reading list</h2>
-        <p class="lead">One book a month, and we all read the same one. In the blue months, the club picks it by vote.</p>
         <ol class="list" id="book-list"></ol>
+        <button type="button" class="more" id="all-books" aria-controls="book-list"></button>
       </section>
 
       <svg class="ornament" aria-hidden="true"><use href="#ornament" /></svg>

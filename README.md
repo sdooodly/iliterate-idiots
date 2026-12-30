@@ -2,7 +2,7 @@
 
 The book club's page: this year's reading list, who has finished what, and votes for the readers' choice months.
 
-It's plain HTML, CSS and JavaScript. `scene.js` draws the road, lamp and quill, and is only decoration. A Google Sheet stores the books, members, progress and votes.
+It's plain HTML, CSS and JavaScript. `preview.jpg` is the picture WhatsApp shows with the link. `scene.js` draws the road, lamp and quill, and is only decoration. A Google Sheet stores the books, members, progress and votes.
 
 ## Connect the Google Sheet
 

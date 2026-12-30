@@ -56,7 +56,22 @@ function takeKey() {
 }
 takeKey();
 
+// Google Sheets takes a few seconds to answer, so members first see what this device saw last time.
+function keep() {
+  remember.set("state", state.me ? JSON.stringify({ key, state }) : "");
+}
+function recall() {
+  try {
+    const saved = JSON.parse(remember.get("state"));
+    if (!key || saved.key !== key || !Array.isArray(saved.state.members)) return false;
+    state = { ...saved.state, today: localToday() };
+    return true;
+  } catch { return false; }
+}
+
+let changes = 0;
 async function send(payload) {
+  changes++;
   payload = { ...payload, key };
   // text/plain keeps this a simple request, which Apps Script needs.
   const res = await fetch(CONFIG.API_URL, {
@@ -68,6 +83,7 @@ async function send(payload) {
   if (data.error) throw new Error(data.error);
   state = data;
   status = "ready";
+  keep();
 }
 
 function problem(err) {
@@ -156,8 +172,21 @@ function icon(id, className) {
   return svg;
 }
 
+// Toggles remember whether they're open, because the page redraws after every save.
+const opened = new Set();
+function toggle(id, label, ...content) {
+  const box = el("details", { className: "toggle", open: opened.has(id) }, el("summary", {}, label), ...content);
+  box.addEventListener("toggle", () => (box.open ? opened.add(id) : opened.delete(id)));
+  return box;
+}
+
+// The list starts with this month and the next two.
 function renderBooks() {
   const now = currentIndex();
+  const all = opened.has("books");
+  const from = Math.min(now, state.books.length - 3);
+  $("all-books").textContent = all ? "Show fewer" : `All ${state.books.length} books`;
+  $("all-books").setAttribute("aria-expanded", String(all));
   $("book-list").replaceChildren(
     ...state.books.map((b, i) => {
       const li = el("li", { className: b.opens ? "choice" : "" },
@@ -167,6 +196,7 @@ function renderBooks() {
           b.book && b.author ? el("span", {}, b.author) : null),
         el("span", { className: "genre" }, b.genre));
       if (i === now) li.setAttribute("aria-current", "true");
+      li.hidden = !all && (i < from || i > from + 2);
       return li;
     })
   );
@@ -229,8 +259,7 @@ function postPanel() {
   const items = state.unposted || [];
   if (!state.organizer) return null;
   if (!items.length) {
-    return el("div", { className: "panel" }, el("h3", {}, "WhatsApp update"),
-      el("p", {}, "Nothing new since your last post."));
+    return toggle("post", "WhatsApp update (nothing new)", el("p", {}, "Nothing new since your last post."));
   }
   const line = (u) => {
     const b = state.books.find((x) => x.month === u.month);
@@ -244,7 +273,6 @@ function postPanel() {
     rel: "noopener noreferrer",
   }, "Open in WhatsApp");
   const form = el("form", { className: "panel" },
-    el("h3", {}, "WhatsApp update"),
     el("p", { className: "hint" }, "Only organizers see this. Post it to the group, then mark it as posted so it doesn't come up again."),
     el("p", { className: "message" }, message),
     el("p", { className: "msg", role: "status" }),
@@ -253,21 +281,20 @@ function postPanel() {
     e.preventDefault();
     submit(form, { action: "posted", items }, () => render());
   });
-  return form;
+  return toggle("post", `WhatsApp update (${items.length} new)`, form);
 }
 
 function renderProgress(note = "", bad = false, focus = "") {
   renderHello();
   const box = $("progress-body");
   const hadFocus = focus && box.contains(document.activeElement);
-  const lead = el("p", { className: "lead" }, "Tap a book when you finish it. No deadlines and no judgment.");
   if (status !== "ready") {
     const text = {
       off: "Progress tracking isn't switched on yet.",
       loading: "Loading everyone's progress…",
       error: "Couldn't load everyone's progress. Refresh the page to try again.",
     }[status];
-    box.replaceChildren(lead, el("p", { className: "empty" }, text));
+    box.replaceChildren(el("p", { className: "empty" }, text));
     return;
   }
 
@@ -276,16 +303,19 @@ function renderProgress(note = "", bad = false, focus = "") {
     box.replaceChildren(el("p", { className: "empty" }, linkNote("see everyone's progress and tick off your books")));
     return;
   }
-  const parts = [lead];
+  const parts = [];
   const swap = el("button", { type: "button", className: "plain" }, "Sign out");
   swap.addEventListener("click", () => {
     key = "";
     finished = "";
     remember.set("key", "");
+    remember.set("state", "");
+    state = { ...state, me: "", members: [], updates: [], suggestions: [], myVotes: {} };
     load();
   });
-  const grid = el("div", { className: "ticks" });
-  state.books.forEach((b) => {
+  const grid = el("div", { className: "ticks" }), rest = el("div", { className: "ticks" });
+  const nowAt = currentIndex();
+  state.books.forEach((b, i) => {
     const on = user.done.includes(b.month);
     const button = el("button", { type: "button", className: "tick", disabled: !b.book },
       el("span", { className: "box" }),
@@ -301,32 +331,35 @@ function renderProgress(note = "", bad = false, focus = "") {
     button.querySelector(".box").setAttribute("aria-hidden", "true");
     button.setAttribute("aria-pressed", String(on));
     button.addEventListener("click", () => tick(b.month, !on));
-    grid.append(button);
+    (i === nowAt ? grid : rest).append(button);
   });
   parts.push(el("div", { className: "panel" }, ...[
-    el("div", { className: "head" }, el("h3", {}, `Your books, ${user.name}`), swap),
+    el("p", {}, "Finished this month's book? Tap it."),
     grid,
     el("p", { className: bad ? "msg bad" : "msg", role: "status" }, note),
-    shareLink(user)].filter(Boolean)));
+    shareLink(user),
+    toggle("mine", "The rest of my books", rest, swap)].filter(Boolean)));
   const post = postPanel();
   if (post) parts.push(post);
 
-  if (state.members.length) {
-    parts.push(el("ul", { className: "board" }, ...state.members.map((m) => {
-      const n = state.books.filter((b) => m.done.includes(b.month)).length;
-      const dots = el("span", { className: "dots" }, ...state.books.map((b) =>
-        el("i", { className: m.done.includes(b.month) ? "on" : "", title: `${b.month}: ${b.book || "not picked yet"}` }, b.month[0])));
-      dots.setAttribute("aria-hidden", "true");
-      return el("li", {}, el("strong", {}, m.name), dots, el("span", { className: "count" }, `${n} of ${state.books.length}`));
-    })));
-  }
+  // Whoever has read the most comes first.
+  const count = (m) => state.books.filter((b) => m.done.includes(b.month)).length;
+  const rows = [...state.members].sort((a, b) => count(b) - count(a) || a.name.localeCompare(b.name)).map((m) => {
+    const dots = el("span", { className: "dots" }, ...state.books.map((b) =>
+      el("i", { className: m.done.includes(b.month) ? "on" : "", title: `${b.month}: ${b.book || "not picked yet"}` }, b.month[0])));
+    dots.setAttribute("aria-hidden", "true");
+    return el("li", {}, el("strong", {}, m.name), dots, el("span", { className: "count" }, `${count(m)} of ${state.books.length}`));
+  });
+  parts.push(el("h3", {}, state.members.some(count) ? "Top readers" : "Readers"), el("ul", { className: "board" }, ...rows.slice(0, 3)));
+  if (rows.length > 3) parts.push(toggle("everyone", `Everyone else (${rows.length - 3})`, el("ul", { className: "board" }, ...rows.slice(3))));
+
   if (state.updates.length) {
-    parts.push(el("h3", { className: "latest" }, "Latest updates"),
+    parts.push(toggle("updates", "Latest updates",
       el("ul", { className: "updates" }, ...state.updates.map((u) => {
         const b = state.books.find((x) => x.month === u.month);
         return el("li", {}, el("span", {}, el("strong", {}, u.name), ` finished ${b && b.book ? b.book : `the ${u.month} book`}`),
           u.on ? el("span", { className: "hint" }, nice(u.on)) : null);
-      })));
+      }))));
   }
   box.replaceChildren(...parts);
   if (hadFocus) box.querySelector(`[data-month="${focus}"]`)?.focus({ preventScroll: true });
@@ -345,8 +378,8 @@ function renderVote(note = "") {
   const kind = poll.genre.toLowerCase();
   const heading = el("p", { className: "lead" },
     closed ? `Voting for the ${poll.month} ${kind} has closed. The winner goes on the reading list soon.`
-      : open ? `Vote for the one ${kind} we'll all read in ${poll.month}. Voting closes at the end of ${nice(poll.closes)}, and the book with the most votes wins.`
-      : `We'll all read one ${kind} in ${poll.month}. Suggest books until voting opens on ${nice(poll.opens)}. Then everyone has until ${nice(poll.closes)} to vote, and the book with the most votes wins.`);
+      : open ? `Vote for the ${kind} we'll all read in ${poll.month}, until the end of ${nice(poll.closes)}.`
+      : `We'll all read one ${kind} in ${poll.month}. Suggest books now, then vote from ${nice(poll.opens)} to ${nice(poll.closes)}.`);
 
   if (status !== "ready") {
     const text = {
@@ -407,7 +440,6 @@ function renderVote(note = "") {
     return;
   }
   const suggest = el("form", { className: "panel" },
-    el("h3", {}, "Suggest another book"),
     el("div", { className: "pair" },
       el("label", {}, "Title", el("input", { name: "title", required: true, maxLength: 120 })),
       el("label", {}, "Author", el("input", { name: "author", required: true, maxLength: 80 }))),
@@ -416,9 +448,12 @@ function renderVote(note = "") {
   suggest.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(suggest));
-    submit(suggest, { action: "suggest", month: poll.month, ...f }, () => render());
+    submit(suggest, { action: "suggest", month: poll.month, ...f }, () => {
+      opened.delete("suggest");
+      render();
+    });
   });
-  parts.push(suggest);
+  parts.push(toggle("suggest", "Suggest a book", suggest));
   box.replaceChildren(...parts);
 }
 
@@ -429,6 +464,11 @@ function render(note) {
   renderVote(note);
 }
 
+$("all-books").addEventListener("click", () => {
+  if (!opened.delete("books")) opened.add("books");
+  renderBooks();
+});
+
 if (CONFIG.GOODREADS_URL) {
   $("goodreads").hidden = false;
   $("goodreads").firstElementChild.href = CONFIG.GOODREADS_URL;
@@ -436,8 +476,10 @@ if (CONFIG.GOODREADS_URL) {
 
 function load() {
   if (!connected) return render();
-  status = "loading";
+  status = recall() ? "ready" : "loading";
+  const fromMemory = status === "ready";
   render();
+  const before = changes;
   const request = key
     ? fetch(CONFIG.API_URL, {
         method: "POST",
@@ -449,12 +491,20 @@ function load() {
     .then((r) => r.json())
     .then((data) => {
       if (data.error) throw new Error(data.error);
-      state = data;
       badKey = Boolean(data.badKey);
+      // If something was saved while this was loading, that answer is the newer one.
+      if (changes !== before && !badKey) return;
+      const same = fromMemory && JSON.stringify(data) === JSON.stringify(state);
+      state = data;
       status = "ready";
+      keep();
+      if (!same) render();
     })
-    .catch(() => { status = "error"; })
-    .finally(() => render());
+    .catch(() => {
+      if (fromMemory) return;
+      status = "error";
+      render();
+    });
 }
 
 window.addEventListener("hashchange", () => { if (takeKey()) load(); });
