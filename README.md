@@ -8,11 +8,19 @@ It's plain HTML, CSS and JavaScript. A Google Sheet stores the books, members, p
 
 1. Make a new Google Sheet. Under **File > Settings**, set the time zone you want vote deadlines to follow.
 2. Open **Extensions > Apps Script**, delete what's there, and paste in all of `sheet/Code.gs`. Save.
-3. Choose `setup` in the function menu and press **Run**. Approve the permissions. The sheet now has six new tabs.
+3. Choose `setup` in the function menu and press **Run**. Approve the permissions. The sheet now has five new tabs.
 4. Press **Deploy > New deployment**, choose **Web app**, set **Execute as** to *Me* and **Who has access** to *Anyone*, then deploy.
 5. Copy the web app URL (it ends in `/exec`) into `API_URL` in `config.js`.
 
-Keep the sheet itself private. The club passcode is in its **Settings** tab, where you can change it. Share the passcode in the WhatsApp group and don't commit it here.
+Keep the sheet private. It holds everyone's personal links.
+
+## Add members
+
+1. In the **Members** tab, type one first name per row. Leave the other columns empty.
+2. Reload the sheet, then choose **Book club > Make personal links** in the menu. (If the menu isn't there, run `makeLinks` in Apps Script.)
+3. Send each person their own link in a private message, never in the group. Opening it once signs them in on that device.
+
+If a link gets out, clear that person's **Key** cell and make links again. The old one stops working. Don't rename someone mid-year, because their ticks and votes are stored under their name.
 
 If you change `Code.gs` later, use **Deploy > Manage deployments > Edit > New version** so the URL stays the same.
 
@@ -27,7 +35,7 @@ In the repo on GitHub: **Settings > Pages**, deploy from a branch, choose `main`
 - **Announce a winner:** type the winning book and author into that month's row in the **Books** tab. Ties are yours to break.
 - **Remove a person, suggestion or vote:** delete its row.
 
-The page is public, and the passcode is an honor system: anyone who has it can vote or tick books as any member.
+Anyone can see the reading list. Names, progress, suggestions and votes only show to people with a personal link. A link works like a password, so whoever has it can act as that member.
 
 ## Changing the code
 

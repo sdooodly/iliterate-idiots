@@ -17,7 +17,7 @@ const FALLBACK_BOOKS = [
 const YEAR = 2027;
 const $ = (id) => document.getElementById(id);
 const connected = Boolean(CONFIG.API_URL);
-let state = { today: localToday(), books: FALLBACK_BOOKS, members: [], suggestions: [] };
+let state = { today: localToday(), me: "", myVotes: {}, books: FALLBACK_BOOKS, members: [], suggestions: [] };
 let status = connected ? "loading" : "off"; // off | loading | ready | error
 
 function localToday() {
@@ -42,7 +42,21 @@ const remember = {
   set(key, value) { try { localStorage.setItem("ii-" + key, value); } catch { /* private mode */ } },
 };
 
+// A personal link looks like …/#me=KEY. Keep the key on this device and take it out of the address bar.
+let key = remember.get("key");
+let badKey = false;
+function takeKey() {
+  const found = location.hash.match(/^#me=([a-z0-9]+)$/i);
+  if (!found) return false;
+  key = found[1];
+  remember.set("key", key);
+  history.replaceState(null, "", location.pathname + location.search);
+  return true;
+}
+takeKey();
+
 async function send(payload) {
+  payload = { ...payload, key };
   // text/plain keeps this a simple request, which Apps Script needs.
   const res = await fetch(CONFIG.API_URL, {
     method: "POST",
@@ -51,7 +65,6 @@ async function send(payload) {
   });
   const data = await res.json();
   if (data.error) throw new Error(data.error);
-  remember.set("passcode", payload.passcode);
   state = data;
   status = "ready";
 }
@@ -79,10 +92,8 @@ async function submit(form, payload, done) {
   }
 }
 
-// Who is using this phone. No accounts: a name, plus the passcode everyone shares.
 function me() {
-  const name = remember.get("name").toLowerCase();
-  return (name && remember.get("passcode") && state.members.find((m) => m.name.toLowerCase() === name)) || null;
+  return state.members.find((m) => m.name === state.me) || null;
 }
 
 function currentIndex() {
@@ -121,46 +132,17 @@ function renderBooks() {
   );
 }
 
-function whoForm() {
-  const select = el("select", { name: "pick", required: true }, el("option", { value: "" }, "Choose…"));
-  state.members.forEach((m) => select.append(el("option", { value: "=" + m.name }, m.name)));
-  select.append(el("option", { value: "new" }, "I'm new here"));
-  const typed = el("input", { name: "typed", maxLength: 40, autocomplete: "given-name" });
-  const newName = el("label", { hidden: true }, "Your first name", typed);
-  const sync = () => {
-    newName.hidden = select.value !== "new";
-    typed.required = !newName.hidden;
-  };
-  select.addEventListener("change", sync);
-  if (!state.members.length) select.value = "new";
-  sync();
-  const form = el("form", { className: "panel" },
-    el("h3", {}, "Who are you?"),
-    el("div", { className: "pair" },
-      el("label", {}, "Your name", select),
-      newName,
-      el("label", {}, "Club passcode", el("input", { name: "passcode", required: true, maxLength: 60, autocomplete: "off", value: remember.get("passcode") }))),
-    el("p", { className: "msg", role: "status" }),
-    el("button", { type: "submit" }, "That's me"),
-    el("p", { className: "hint" }, "You only do this once on each device. The passcode is in the WhatsApp group. This page is public, so stick to first names."));
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const isNew = select.value === "new";
-    const name = (isNew ? typed.value : select.value.slice(1)).trim();
-    submit(form, { action: "join", name, isNew, passcode: form.elements.passcode.value }, () => {
-      remember.set("name", name);
-      render();
-    });
-  });
-  return form;
+function linkNote(what) {
+  return badKey
+    ? "That personal link doesn't work any more. Ask whoever runs the club for a new one."
+    : `Open your personal link to ${what}. It was sent to you privately on WhatsApp.`;
 }
 
 // Ticks show straight away and save one after another, so quick taps can't overwrite each other.
 let saving = Promise.resolve();
 let waiting = 0;
 function tick(month, done) {
-  const user = me();
-  const payload = { action: "progress", name: user.name, month, done, passcode: remember.get("passcode") };
+  const payload = { action: "progress", month, done };
   const paint = (on) => {
     const m = me();
     if (m) m.done = on ? [...new Set([...m.done, month])] : m.done.filter((x) => x !== month);
@@ -198,29 +180,33 @@ function renderProgress(note = "", bad = false, focus = "") {
   }
 
   const user = me();
-  const parts = [lead];
-  if (user) {
-    const swap = el("button", { type: "button", className: "plain" }, `Not ${user.name}?`);
-    swap.addEventListener("click", () => { remember.set("name", ""); render(); });
-    const grid = el("div", { className: "ticks" });
-    state.books.forEach((b) => {
-      const on = user.done.includes(b.month);
-      const button = el("button", { type: "button", className: "tick", disabled: !b.book },
-        el("span", { className: "box" }, on ? "✓" : ""),
-        el("span", {}, el("small", {}, b.month), b.book || "Not picked yet"));
-      button.dataset.month = b.month;
-      button.querySelector(".box").setAttribute("aria-hidden", "true");
-      button.setAttribute("aria-pressed", String(on));
-      button.addEventListener("click", () => tick(b.month, !on));
-      grid.append(button);
-    });
-    parts.push(el("div", { className: "panel" },
-      el("div", { className: "head" }, el("h3", {}, `Your books, ${user.name}`), swap),
-      grid,
-      el("p", { className: bad ? "msg bad" : "msg", role: "status" }, note)));
-  } else {
-    parts.push(whoForm());
+  if (!user) {
+    box.replaceChildren(el("p", { className: "empty" }, linkNote("see everyone's progress and tick off your books")));
+    return;
   }
+  const parts = [lead];
+  const swap = el("button", { type: "button", className: "plain" }, "Sign out");
+  swap.addEventListener("click", () => {
+    key = "";
+    remember.set("key", "");
+    load();
+  });
+  const grid = el("div", { className: "ticks" });
+  state.books.forEach((b) => {
+    const on = user.done.includes(b.month);
+    const button = el("button", { type: "button", className: "tick", disabled: !b.book },
+      el("span", { className: "box" }, on ? "✓" : ""),
+      el("span", {}, el("small", {}, b.month), b.book || "Not picked yet"));
+    button.dataset.month = b.month;
+    button.querySelector(".box").setAttribute("aria-hidden", "true");
+    button.setAttribute("aria-pressed", String(on));
+    button.addEventListener("click", () => tick(b.month, !on));
+    grid.append(button);
+  });
+  parts.push(el("div", { className: "panel" },
+    el("div", { className: "head" }, el("h3", {}, `Your books, ${user.name}`), swap),
+    grid,
+    el("p", { className: bad ? "msg bad" : "msg", role: "status" }, note)));
 
   if (state.members.length) {
     parts.push(el("ul", { className: "board" }, ...state.members.map((m) => {
@@ -258,16 +244,20 @@ function renderVote(note = "") {
     return;
   }
   const user = me();
+  if (!user) {
+    box.replaceChildren(heading, el("p", { className: "empty" }, linkNote("suggest books and vote")));
+    return;
+  }
   const options = state.suggestions.filter((s) => s.month === poll.month);
   if (open) options.sort((a, b) => b.votes - a.votes);
   const most = Math.max(1, ...options.map((s) => s.votes));
   const parts = [heading];
 
   const voteForm = el("form", { className: "panel" });
-  const mine = remember.get("vote-" + poll.month);
+  const mine = state.myVotes[poll.month];
   options.forEach((s) => {
     const row = el("label", { className: "option" });
-    if (open && user) row.append(el("input", { type: "radio", name: "id", value: s.id, required: true, checked: s.id === mine }));
+    if (open) row.append(el("input", { type: "radio", name: "id", value: s.id, required: true, checked: s.id === mine }));
     row.append(el("span", { className: "what" }, el("strong", {}, s.title),
       el("span", {}, [s.author, `suggested by ${s.by}`].filter(Boolean).join(", "))));
     if (open) {
@@ -278,7 +268,7 @@ function renderVote(note = "") {
     voteForm.append(row);
   });
   if (!options.length) voteForm.append(el("p", { className: "empty" }, "No suggestions yet. Be the first."));
-  if (open && user && options.length) {
+  if (open && options.length) {
     voteForm.append(
       el("p", { className: "msg", role: "status" }, note),
       el("button", { type: "submit" }, "Vote"),
@@ -286,19 +276,12 @@ function renderVote(note = "") {
     voteForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(voteForm));
-      submit(voteForm, { action: "vote", month: poll.month, id: f.id, name: user.name, passcode: remember.get("passcode") }, () => {
-        remember.set("vote-" + poll.month, f.id);
+      submit(voteForm, { action: "vote", month: poll.month, id: f.id }, () => {
         render("Vote saved.");
       });
     });
   }
   parts.push(voteForm);
-  if (!user) {
-    parts.push(el("p", {}, el("a", { href: "#progress" }, "Pick your name"), " first, then you can suggest and vote."));
-    box.replaceChildren(...parts);
-    return;
-  }
-
   const suggest = el("form", { className: "panel" },
     el("h3", {}, "Suggest a book"),
     el("div", { className: "pair" },
@@ -309,7 +292,7 @@ function renderVote(note = "") {
   suggest.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(suggest));
-    submit(suggest, { action: "suggest", month: poll.month, ...f, name: user.name, passcode: remember.get("passcode") }, () => render());
+    submit(suggest, { action: "suggest", month: poll.month, ...f }, () => render());
   });
   parts.push(suggest);
   box.replaceChildren(...parts);
@@ -327,15 +310,28 @@ if (CONFIG.GOODREADS_URL) {
   $("goodreads").firstElementChild.href = CONFIG.GOODREADS_URL;
 }
 
-render();
-if (connected) {
-  fetch(CONFIG.API_URL)
+function load() {
+  if (!connected) return render();
+  status = "loading";
+  render();
+  const request = key
+    ? fetch(CONFIG.API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "read", key }),
+      })
+    : fetch(CONFIG.API_URL);
+  return request
     .then((r) => r.json())
     .then((data) => {
       if (data.error) throw new Error(data.error);
       state = data;
+      badKey = Boolean(data.badKey);
       status = "ready";
     })
     .catch(() => { status = "error"; })
     .finally(() => render());
 }
+
+window.addEventListener("hashchange", () => { if (takeKey()) load(); });
+load();
