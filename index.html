@@ -5,58 +5,81 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Iliterate idiots, a book club by Sdoo &amp; Ana</title>
     <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#07131c" />
     <meta name="description" content="A low effort book club for introverts. Twelve books, no pop quizzes." />
-    <link rel="stylesheet" href="styles.css?v=9" />
-    <script src="config.js?v=9" defer></script>
-    <script src="script.js?v=9" defer></script>
+    <link rel="preload" href="fonts/manufacturing-consent-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css?v=10" />
+    <script src="config.js?v=10" defer></script>
+    <script src="scene.js?v=10" defer></script>
+    <script src="script.js?v=10" defer></script>
   </head>
   <body>
-    <header class="night">
+    <svg width="0" height="0" class="defs" aria-hidden="true">
+      <symbol id="quill" viewBox="0 0 40 120">
+        <path d="M20 88C6 74 3 42 15 10 18 3 22 0 25 2 37 24 37 40 33 52l-5 3 4 1C30 68 27 78 20 88Z" fill="#f6ecd4" />
+        <path d="M20 88C10 72 9 40 22 6 24 30 24 62 20 88Z" fill="#dcc9a0" />
+        <path d="M23 6Q25 60 20 104" fill="none" stroke="#a8874f" stroke-width="1.6" />
+        <path d="M17.8 98h4.6L20 119Z" fill="#e0b04e" />
+      </symbol>
+      <symbol id="ornament" viewBox="0 0 160 24">
+        <path d="M80 3l8 9-8 9-8-9Z" fill="currentColor" />
+        <path d="M66 12C52 2 40 22 28 12S10 8 4 12M94 12c14-10 26 10 38 0s18-4 24 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </symbol>
+      <symbol id="seal" viewBox="0 0 64 64">
+        <path d="M32 3c7-2 9 4 15 5s10 5 10 11 5 8 4 14-6 7-7 13-6 10-12 10-9 6-15 4-8-6-14-8-7-7-7-13-5-9-2-15 6-6 8-12S25 5 32 3Z" fill="#8e1f1b" />
+        <circle cx="32" cy="32" r="20" fill="#a52a22" stroke="#6f1512" stroke-width="2" />
+        <text x="32" y="43" text-anchor="middle" font-size="32" fill="#f3cfa6">I</text>
+      </symbol>
+    </svg>
+
+    <div class="scene" aria-hidden="true">
+      <div class="dawn"></div>
+      <canvas id="night"></canvas>
+    </div>
+
+    <header class="hero">
       <nav aria-label="Sections">
         <a href="#books">Books</a>
         <a href="#progress">Progress</a>
         <a href="#vote">Vote</a>
       </nav>
-      <div class="street">
-        <div class="welcome">
-          <h1>Iliterate idiots, <span>a book club by Sdoo &amp; Ana</span></h1>
-          <p class="hello" id="hello" hidden></p>
-          <p>A low effort book club for introverts. It began under a giant streetlight on an empty road, and this time it's going to stick.</p>
-        </div>
-        <div class="lamp">
-          <svg class="post" width="120" height="60" viewBox="0 0 120 60" aria-hidden="true">
-            <path d="M118 200V22Q118 6 100 6H62" fill="none" stroke="#7d9aa0" stroke-width="5" />
-            <path d="M34 20q0-16 26-16t26 16z" fill="#7d9aa0" />
-            <ellipse cx="60" cy="20" rx="22" ry="5" fill="#fff3d1" />
-          </svg>
-          <div class="light" id="current" aria-live="polite"></div>
-        </div>
+      <div class="welcome">
+        <h1>Iliterate idiots, <span>a book club by Sdoo &amp; Ana</span></h1>
+        <p class="hello"><span id="hello"></span><svg class="quill" id="hello-quill" aria-hidden="true"><use href="#quill" /></svg></p>
+        <p id="intro">A low effort book club for introverts, begun under a giant streetlight on an empty road.</p>
       </div>
+      <div class="current" id="current" aria-live="polite"></div>
     </header>
 
     <main>
-      <section id="books">
-        <h2>The 2027 reading list</h2>
-        <p class="lead">Blue months are readers' choice. The genre is fixed and the book is up to you.</p>
+      <svg class="thread" aria-hidden="true"><path /></svg>
+      <svg class="quill guide" aria-hidden="true"><use href="#quill" /></svg>
+
+      <section class="page" id="books">
+        <h2>The reading list</h2>
+        <p class="lead">Twelve books for 2027. In the blue months the genre is fixed and the book is up to you.</p>
         <ol class="list" id="book-list"></ol>
       </section>
 
-      <section id="progress">
+      <svg class="ornament" aria-hidden="true"><use href="#ornament" /></svg>
+
+      <section class="page" id="progress">
         <h2>Who's read what</h2>
         <div id="progress-body"></div>
       </section>
 
-      <section id="vote">
-        <h2>Vote</h2>
+      <svg class="ornament" aria-hidden="true"><use href="#ornament" /></svg>
+
+      <section class="page" id="vote">
+        <h2>The vote</h2>
         <div id="vote-body"></div>
       </section>
-
     </main>
 
     <footer>
       <p id="goodreads" hidden><a>Find us on Goodreads</a></p>
       <p><a href="https://github.com/sdooodly">Sdoo &amp; Ana</a></p>
+      <button type="button" class="plain" id="motion">Pause motion</button>
     </footer>
-
   </body>
 </html>

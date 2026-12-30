@@ -2,7 +2,7 @@
 
 The book club's page: this year's reading list, who has finished what, and votes for the readers' choice months.
 
-It's plain HTML, CSS and JavaScript. A Google Sheet stores the books, members, progress and votes.
+It's plain HTML, CSS and JavaScript. `scene.js` draws the road, lamp and quill, and is only decoration. A Google Sheet stores the books, members, progress and votes.
 
 ## Connect the Google Sheet
 
@@ -46,4 +46,4 @@ Anyone can see the reading list. Names, progress, suggestions and votes only sho
 
 ## Changing the code
 
-Browsers hold on to old copies of `styles.css`, `script.js` and `config.js` for a while. When you change any of them, raise the `?v=` number next to it in `index.html` so everyone gets the new one.
+Browsers hold on to old copies of `styles.css`, `scene.js`, `script.js` and `config.js` for a while. When you change any of them, raise the `?v=` number next to it in `index.html` so everyone gets the new one.

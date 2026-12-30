@@ -121,10 +121,22 @@ function renderCurrent() {
 function renderHello() {
   if (status === "ready") remember.set("name", state.me);
   const name = key ? remember.get("name") : "";
+  if (name || !key || status !== "loading") scene.write(`Hello, ${name || "reader"}`);
   const user = me();
-  const n = user ? state.books.filter((b) => user.done.includes(b.month)).length : 0;
-  $("hello").hidden = !name;
-  $("hello").textContent = `Hello, ${name}!` + (n ? ` ${n} of ${state.books.length} books done.` : "");
+  const count = (m) => state.books.filter((b) => m.done.includes(b.month)).length;
+  const total = state.members.length * state.books.length;
+  const club = total ? state.members.reduce((sum, m) => sum + count(m), 0) / total : 0;
+  scene.mood(club, Boolean(user) && count(user) === state.books.length);
+}
+
+function icon(id, className) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#" + id);
+  svg.setAttribute("class", className);
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(use);
+  return svg;
 }
 
 function renderBooks() {
@@ -153,8 +165,10 @@ function linkNote(what) {
 let saving = Promise.resolve();
 let waiting = 0;
 let finished = ""; // the month just ticked, so the page can offer to share it
+let signedAt = 0; // when the quill started signing that tick
 function tick(month, done) {
   finished = done ? month : "";
+  signedAt = performance.now();
   const payload = { action: "progress", month, done };
   const paint = (on) => {
     const m = me();
@@ -257,8 +271,15 @@ function renderProgress(note = "", bad = false, focus = "") {
   state.books.forEach((b) => {
     const on = user.done.includes(b.month);
     const button = el("button", { type: "button", className: "tick", disabled: !b.book },
-      el("span", { className: "box" }, on ? "✓" : ""),
-      el("span", {}, el("small", {}, b.month), b.book || "Not picked yet"));
+      el("span", { className: "box" }),
+      el("span", { className: "name" }, el("small", {}, b.month), b.book || "Not picked yet"));
+    if (on) button.firstElementChild.innerHTML = '<svg viewBox="0 0 44 32"><path pathLength="1" d="M5 17q4 2 7 9Q20 8 40 3" /></svg>';
+    if (on && b.month === finished) {
+      // The list is redrawn when the save lands, so pick the signature up where it was.
+      button.classList.add("signing");
+      button.style.setProperty("--since", `${Math.round(signedAt - performance.now())}ms`);
+      button.firstElementChild.append(icon("quill", "quill"));
+    }
     button.dataset.month = b.month;
     button.querySelector(".box").setAttribute("aria-hidden", "true");
     button.setAttribute("aria-pressed", String(on));
@@ -337,7 +358,12 @@ function renderVote(note = "") {
     if (open) {
       const bar = el("span", { className: "bar" });
       bar.style.setProperty("--share", s.votes / most);
-      row.append(el("span", { className: "count" }, `${s.votes} ${s.votes === 1 ? "vote" : "votes"}`), bar);
+      const count = el("span", { className: "count" }, `${s.votes} ${s.votes === 1 ? "vote" : "votes"}`);
+      if (s.id === mine) {
+        row.classList.add("mine");
+        count.append(el("span", { className: "unseen" }, ", your vote"), icon("seal", note ? "seal stamp" : "seal"));
+      }
+      row.append(count, bar);
     }
     voteForm.append(row);
   });
