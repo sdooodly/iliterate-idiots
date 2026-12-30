@@ -19,10 +19,10 @@ const TABS = {
 };
 
 const VOTE_DATES = [
-  ['March', '2027-02-01', '2027-02-20'],
-  ['June', '2027-05-01', '2027-05-20'],
-  ['September', '2027-08-01', '2027-08-20'],
-  ['December', '2027-11-01', '2027-11-20'],
+  ['March', '2027-02-01', '2027-02-07'],
+  ['June', '2027-05-01', '2027-05-07'],
+  ['September', '2027-08-01', '2027-08-07'],
+  ['December', '2027-11-01', '2027-11-07'],
 ];
 
 /** Run once. Makes the tabs. Safe to run again: it never touches a tab that exists. */

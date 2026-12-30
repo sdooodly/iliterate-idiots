@@ -2,16 +2,16 @@
 const FALLBACK_BOOKS = [
   ["January", "Sometimes I Lie", "Alice Feeney", "Psychological thriller"],
   ["February", "Recursion", "Blake Crouch", "Science fiction, Thriller"],
-  ["March", "", "", "Memoir", "2027-02-01", "2027-02-20"],
+  ["March", "", "", "Memoir", "2027-02-01", "2027-02-07"],
   ["April", "Into Thin Air", "Jon Krakauer", "Memoir, Adventure"],
   ["May", "The Ocean Would Paint Me Blue", "Zoulfa Katouh", "Young adult, Magical realism"],
-  ["June", "", "", "Horror", "2027-05-01", "2027-05-20"],
+  ["June", "", "", "Horror", "2027-05-01", "2027-05-07"],
   ["July", "Maus (2 parts)", "Art Spiegelman", "Graphic novel, History"],
   ["August", "Anxious People", "Fredrik Backman", "Contemporary fiction, Comedy"],
-  ["September", "", "", "Bildungsroman", "2027-08-01", "2027-08-20"],
+  ["September", "", "", "Bildungsroman", "2027-08-01", "2027-08-07"],
   ["October", "The Criminal Mind", "Dr Duncan Harding", "Memoir, True crime"],
   ["November", "Red Rising", "Pierce Brown", "Fantasy fiction, Dystopia"],
-  ["December", "", "", "Satire", "2027-11-01", "2027-11-20"],
+  ["December", "", "", "Satire", "2027-11-01", "2027-11-07"],
 ].map(([month, book, author, genre, opens = "", closes = ""]) => ({ month, book, author, genre, opens, closes }));
 
 const YEAR = 2027;
@@ -104,18 +104,35 @@ function currentIndex() {
   return Math.min(m - 1, state.books.length - 1);
 }
 
+// Only this month's book sits under the lamp. The arrow dims the light and shows the next one for a moment.
+let peeking = false;
+let peekTimer = 0;
 function renderCurrent() {
-  const i = currentIndex();
-  const b = state.books[i];
-  const next = state.books[i + 1];
+  const now = currentIndex();
+  const next = state.books[now + 1];
+  const b = peeking && next ? next : state.books[now];
   const early = Number(state.today.slice(0, 4)) < YEAR;
   $("current").replaceChildren(
-    el("p", { className: "when" }, early ? `First up, ${b.month}` : `Reading in ${b.month}`),
-    el("p", { className: "title" }, b.book || "Readers' choice"),
-    el("p", {}, b.book ? b.author : b.genre),
-    next ? el("p", { className: "next" }, `Then ${next.book || `your pick of ${next.genre.toLowerCase()}`} in ${next.month}`) : null
+    el("p", {}, b === next ? `Next, in ${b.month}` : early ? `First up, ${b.month}` : `Reading in ${b.month}`),
+    el("p", { className: "title" }, b.book || `A ${b.genre.toLowerCase()}`),
+    el("p", {}, b.book ? b.author : "Picked by the club's vote")
   );
+  $("peek").hidden = !next;
+  $("peek").classList.toggle("back", peeking);
+  $("peek").setAttribute("aria-label", peeking ? "Back to this month's book" : "Show next month's book");
 }
+function peek(value) {
+  clearTimeout(peekTimer);
+  $("current").classList.add("dim");
+  scene.dim();
+  setTimeout(() => {
+    peeking = value;
+    renderCurrent();
+    $("current").classList.remove("dim");
+  }, 380);
+  if (value) peekTimer = setTimeout(() => peek(false), 7000);
+}
+$("peek").addEventListener("click", () => peek(!peeking));
 
 // The name is kept on the device too, so the greeting doesn't wait for the sheet.
 function renderHello() {
@@ -317,16 +334,19 @@ function renderProgress(note = "", bad = false, focus = "") {
 
 function renderVote(note = "") {
   const box = $("vote-body");
-  const poll = state.books.find((b) => b.opens && b.closes && !b.book && state.today <= b.closes);
+  // The next month still waiting for a book. Months that have already passed are skipped.
+  const poll = state.books.find((b, i) => b.opens && b.closes && !b.book && i >= currentIndex());
   if (!poll) {
     box.replaceChildren(el("p", { className: "lead" }, "No votes coming up. Every book is picked."));
     return;
   }
-  const open = state.today >= poll.opens;
+  const closed = state.today > poll.closes;
+  const open = !closed && state.today >= poll.opens;
+  const kind = poll.genre.toLowerCase();
   const heading = el("p", { className: "lead" },
-    open
-      ? `Pick the ${poll.genre.toLowerCase()} for ${poll.month}. Voting closes at the end of ${nice(poll.closes)}.`
-      : `Next up is a ${poll.genre.toLowerCase()} for ${poll.month}. Voting runs from ${nice(poll.opens)} to ${nice(poll.closes)}.`);
+    closed ? `Voting for the ${poll.month} ${kind} has closed. The winner goes on the reading list soon.`
+      : open ? `Vote for the one ${kind} we'll all read in ${poll.month}. Voting closes at the end of ${nice(poll.closes)}, and the book with the most votes wins.`
+      : `We'll all read one ${kind} in ${poll.month}. Suggest books until voting opens on ${nice(poll.opens)}. Then everyone has until ${nice(poll.closes)} to vote, and the book with the most votes wins.`);
 
   if (status !== "ready") {
     const text = {
@@ -343,7 +363,7 @@ function renderVote(note = "") {
     return;
   }
   const options = state.suggestions.filter((s) => s.month === poll.month);
-  if (open) options.sort((a, b) => b.votes - a.votes);
+  if (open || closed) options.sort((a, b) => b.votes - a.votes);
   const most = Math.max(1, ...options.map((s) => s.votes));
   const parts = [heading];
 
@@ -355,7 +375,7 @@ function renderVote(note = "") {
     row.append(el("span", { className: "what" }, el("strong", {}, s.title),
       el("span", {}, [s.author, s.pages && `${s.pages} pages`, s.by && `suggested by ${s.by}`].filter(Boolean).join(", ")),
       s.why ? el("span", { className: "why" }, s.why) : null));
-    if (open) {
+    if (open || closed) {
       const bar = el("span", { className: "bar" });
       bar.style.setProperty("--share", s.votes / most);
       const count = el("span", { className: "count" }, `${s.votes} ${s.votes === 1 ? "vote" : "votes"}`);
@@ -367,7 +387,7 @@ function renderVote(note = "") {
     }
     voteForm.append(row);
   });
-  if (!options.length) voteForm.append(el("p", { className: "empty" }, "No suggestions yet. Be the first."));
+  if (!options.length) voteForm.append(el("p", { className: "empty" }, open || closed ? "Nothing was suggested for this vote." : "No suggestions yet. Be the first."));
   if (open && options.length) {
     voteForm.append(
       el("p", { className: "msg", role: "status" }, note),
@@ -382,6 +402,10 @@ function renderVote(note = "") {
     });
   }
   parts.push(voteForm);
+  if (open || closed) {
+    box.replaceChildren(...parts);
+    return;
+  }
   const suggest = el("form", { className: "panel" },
     el("h3", {}, "Suggest another book"),
     el("div", { className: "pair" },

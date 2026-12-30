@@ -9,6 +9,7 @@ const scene = (() => {
   let W = 0, H = 0, ground = 0, lamp = { x: 0, y: 0 };
   let still = calm.matches;
   let share = 0, glow = 0, dawn = 0, dawnTarget = 0;
+  let dimmed = -9999;
   let sharp = 2, slow = 0, seen = 0;
   let trees = [], stars = [], start = performance.now(), last = 0;
 
@@ -123,6 +124,10 @@ const scene = (() => {
       power *= 0.965 + Math.sin(t * 1.7) * 0.02 + Math.sin(t * 7.3) * Math.sin(t * 0.6) * 0.025;
     }
 
+    // A short dip when the reader asks for the next book.
+    const since = (now - dimmed) / 1000;
+    if (!still && since >= 0 && since < 1.1) power *= 0.12 + 0.88 * Math.min(1, Math.abs(since - 0.4) / 0.4) ** 1.5;
+
     for (const s of stars) {
       ctx.fillStyle = `rgba(255,244,214,${s.a * (1 - dawn)})`;
       ctx.beginPath();
@@ -136,7 +141,7 @@ const scene = (() => {
     ctx.fillRect(0, ground, W, H - ground);
 
     const { x, y } = lamp, bulb = y + 13;
-    const reach = Math.min(W * 0.52, 260), pole = x + Math.min(W * 0.36, 150);
+    const reach = Math.min(W * 0.52, 260), pole = x + Math.min(W * 0.39, 210);
 
     // The light is painted once in layout() and only dimmed or brightened here.
     ctx.globalCompositeOperation = "lighter";
@@ -313,6 +318,7 @@ const scene = (() => {
 
   return {
     write,
+    dim() { dimmed = performance.now(); },
     // share: how much of the year the whole club has read, 0 to 1. finished: this member has read all twelve.
     mood(clubShare, finished) {
       share = clubShare;

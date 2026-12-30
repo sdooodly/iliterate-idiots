@@ -54,8 +54,14 @@ h1 span { display: block; margin-top: .55rem; font: 500 var(--text)/1.4 Alegreya
 .hello .quill { flex: none; margin: 0 0 .5rem .3rem; transform: rotate(24deg); }
 #intro { margin-top: .5rem; max-width: 34ch; }
 .current { margin-top: auto; padding: 8.5rem 0 1rem; text-align: center; opacity: var(--fade); display: grid; gap: .1rem; }
+#current { display: grid; gap: .1rem; max-width: 20rem; margin-inline: auto; transition: opacity .35s; }
+#current.dim { opacity: 0; }
+#peek { justify-self: center; min-width: 2.75rem; padding: .7rem; background: none; }
+#peek svg { display: block; width: 1.75rem; transition: transform .35s; }
+#peek path { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#peek:hover svg { transform: translateX(4px); }
+#peek.back svg { transform: scaleX(-1); }
 .current .title { font-size: var(--heading); line-height: 1.12; text-wrap: balance; }
-.current .next { margin-top: .4rem; }
 .dawned .current { text-shadow: 0 0 6px #2a1a33, 0 0 14px #2a1a33; }
 @media (max-width: 47.99rem) and (max-height: 41rem) { :root { --title: 2.9rem; --heading: 2rem; } #intro { display: none; } .current { padding-top: 6.5rem; } }
 
@@ -131,6 +137,8 @@ h2 { font-size: var(--heading); color: var(--ink); }
 .option input { width: 1.3rem; height: 1.3rem; margin: .2rem 0 0; accent-color: var(--red); }
 .option > * { grid-column: 2; }
 .option > input { grid-column: 1; }
+.option:not(:has(input)) { grid-template-columns: 1fr; }
+.option:not(:has(input)) > * { grid-column: 1; }
 .what > * { display: block; }
 .what span { color: var(--faded); font-size: var(--small); }
 .what .why { color: var(--ink); margin-top: .15rem; font-size: var(--text); }

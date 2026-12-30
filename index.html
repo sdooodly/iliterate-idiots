@@ -8,10 +8,10 @@
     <meta name="theme-color" content="#07131c" />
     <meta name="description" content="A low effort book club for introverts. Twelve books, no pop quizzes." />
     <link rel="preload" href="fonts/manufacturing-consent-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=12" />
-    <script src="config.js?v=12" defer></script>
-    <script src="scene.js?v=12" defer></script>
-    <script src="script.js?v=12" defer></script>
+    <link rel="stylesheet" href="styles.css?v=13" />
+    <script src="config.js?v=13" defer></script>
+    <script src="scene.js?v=13" defer></script>
+    <script src="script.js?v=13" defer></script>
   </head>
   <body>
     <svg width="0" height="0" class="defs" aria-hidden="true">
@@ -48,7 +48,10 @@
         <p class="hello"><span id="hello"></span><svg class="quill" id="hello-quill" aria-hidden="true"><use href="#quill" /></svg></p>
         <p id="intro">A low effort book club for introverts, begun under a giant streetlight on an empty road.</p>
       </div>
-      <div class="current" id="current" aria-live="polite"></div>
+      <div class="current">
+        <div id="current" aria-live="polite"></div>
+        <button type="button" id="peek" aria-label="Show next month's book"><svg viewBox="0 0 32 16" aria-hidden="true"><path d="M2 8h27M22 2l7 6-7 6" /></svg></button>
+      </div>
     </header>
 
     <main>
@@ -57,7 +60,7 @@
 
       <section class="page" id="books">
         <h2>The reading list</h2>
-        <p class="lead">Twelve books for 2027. In the blue months the genre is fixed and the book is up to you.</p>
+        <p class="lead">One book a month, and we all read the same one. In the blue months, the club picks it by vote.</p>
         <ol class="list" id="book-list"></ol>
       </section>
 

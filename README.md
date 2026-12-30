@@ -38,7 +38,7 @@ In the repo on GitHub: **Settings > Pages**, deploy from a branch, choose `main`
 
 - **Change a book:** edit the **Reading plan 2027** tab.
 - **Change a vote's shortlist:** edit the **Book options** tab before voting opens. Changing a title later loses its votes.
-- **Move a vote:** change its dates in the **Vote dates** tab. People can suggest books any time before it closes.
+- **Move a vote:** change its dates in the **Vote dates** tab. People suggest books until it opens, then the page only takes votes.
 - **Announce a winner:** in **Reading plan 2027**, replace "Readers' choice, by vote" with the winning book and add the author. Ties are yours to break.
 - **Remove a person, suggestion or vote:** delete its row.
 
