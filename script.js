@@ -186,7 +186,6 @@ function renderBooks(note = "", bad = false, month = "") {
   const hadFocus = month && list.contains(document.activeElement);
   const user = status === "ready" ? me() : null;
   const now = currentIndex();
-  $("tick-hint").hidden = !user;
   list.replaceChildren(...state.books.map((b, i) => {
     const on = Boolean(user) && user.done.includes(b.month);
     const row = el(user ? "button" : "div", { className: user ? "row tick" : "row" },
