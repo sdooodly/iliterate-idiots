@@ -5,17 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Iliterate idiots, a book club by Sdoo &amp; Ana</title>
     <meta name="description" content="A low effort book club for introverts. Twelve books, no pop quizzes." />
-    <link rel="stylesheet" href="styles.css?v=2" />
-    <script src="config.js?v=2" defer></script>
-    <script src="script.js?v=2" defer></script>
+    <link rel="stylesheet" href="styles.css?v=3" />
+    <script src="config.js?v=3" defer></script>
+    <script src="script.js?v=3" defer></script>
   </head>
   <body>
     <header class="night">
       <nav aria-label="Sections">
         <a href="#books">Books</a>
+        <a href="#progress">Progress</a>
         <a href="#vote">Vote</a>
-        <a href="#members">The idiots</a>
-        <a href="#about">About</a>
       </nav>
       <div class="street">
         <div class="welcome">
@@ -40,52 +39,22 @@
         <ol class="list" id="book-list"></ol>
       </section>
 
+      <section id="progress">
+        <h2>Who's read what</h2>
+        <div id="progress-body"></div>
+      </section>
+
       <section id="vote">
         <h2>Vote</h2>
         <div id="vote-body"></div>
       </section>
 
-      <section id="members">
-        <div class="head">
-          <h2>The idiots</h2>
-          <button type="button" id="add-member" hidden>Add yourself</button>
-        </div>
-        <div id="member-list"></div>
-      </section>
-
-      <section id="about">
-        <h2>House rules</h2>
-        <ul class="rules">
-          <li>No pop quizzes and no weekly Google Meets.</li>
-          <li>No pretending you finished the book at 2 AM while skimming Wikipedia.</li>
-          <li>The first two months are a leisure period. If life gets busy, you can step back until 28 February, no judgment.</li>
-          <li>We're here to leave our comfort zones and try new genres.</li>
-          <li>Choose your favorite book wisely. We will be judging you in silence.</li>
-        </ul>
-        <p id="goodreads" hidden><a>Find us on Goodreads</a></p>
-      </section>
     </main>
 
     <footer>
+      <p id="goodreads" hidden><a>Find us on Goodreads</a></p>
       <p><a href="https://github.com/sdooodly">Sdoo &amp; Ana</a></p>
     </footer>
 
-    <dialog id="member-dialog" aria-labelledby="member-title">
-      <form id="member-form">
-        <h2 id="member-title">Introduce yourself</h2>
-        <p class="hint">This page is public, so use your first name and leave out anything private.</p>
-        <label>First name <input name="name" required maxlength="40" autocomplete="given-name" /></label>
-        <label>How are you connected to this group? <input name="connection" maxlength="200" /></label>
-        <label>What do you do, or like to do? <textarea name="about" rows="3" maxlength="400"></textarea></label>
-        <label>Favorite genre <input name="genre" maxlength="80" /></label>
-        <label>Favorite book of all time <input name="book" maxlength="120" /></label>
-        <label>Club passcode <input name="passcode" required maxlength="60" autocomplete="off" /></label>
-        <p class="msg" role="status"></p>
-        <div class="actions">
-          <button type="submit">Save intro</button>
-          <button type="button" class="plain" id="member-cancel">Cancel</button>
-        </div>
-      </form>
-    </dialog>
   </body>
 </html>

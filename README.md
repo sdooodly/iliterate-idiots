@@ -1,14 +1,14 @@
 # Iliterate idiots, a book club by Sdoo & Ana
 
-The book club's page: this year's reading list, votes for the readers' choice months, and who's in the club.
+The book club's page: this year's reading list, who has finished what, and votes for the readers' choice months.
 
-It's plain HTML, CSS and JavaScript. A Google Sheet stores the books, members and votes.
+It's plain HTML, CSS and JavaScript. A Google Sheet stores the books, members, progress and votes.
 
 ## Connect the Google Sheet
 
 1. Make a new Google Sheet. Under **File > Settings**, set the time zone you want vote deadlines to follow.
 2. Open **Extensions > Apps Script**, delete what's there, and paste in all of `sheet/Code.gs`. Save.
-3. Choose `setup` in the function menu and press **Run**. Approve the permissions. The sheet now has five new tabs.
+3. Choose `setup` in the function menu and press **Run**. Approve the permissions. The sheet now has six new tabs.
 4. Press **Deploy > New deployment**, choose **Web app**, set **Execute as** to *Me* and **Who has access** to *Anyone*, then deploy.
 5. Copy the web app URL (it ends in `/exec`) into `API_URL` in `config.js`.
 
@@ -27,7 +27,7 @@ In the repo on GitHub: **Settings > Pages**, deploy from a branch, choose `main`
 - **Announce a winner:** type the winning book and author into that month's row in the **Books** tab. Ties are yours to break.
 - **Remove a person, suggestion or vote:** delete its row.
 
-The page is public, and the passcode is an honor system: anyone who has it can vote or edit as any member.
+The page is public, and the passcode is an honor system: anyone who has it can vote or tick books as any member.
 
 ## Changing the code
 

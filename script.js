@@ -56,6 +56,12 @@ async function send(payload) {
   status = "ready";
 }
 
+function problem(err) {
+  return err instanceof TypeError || err instanceof SyntaxError
+    ? "Couldn't reach the sheet. Check your connection and try again."
+    : err.message;
+}
+
 async function submit(form, payload, done) {
   const msg = form.querySelector(".msg");
   const buttons = form.querySelectorAll("button");
@@ -64,16 +70,19 @@ async function submit(form, payload, done) {
   msg.textContent = "Saving…";
   try {
     await send(payload);
-    msg.textContent = "";
     done();
   } catch (err) {
     msg.className = "msg bad";
-    msg.textContent = err instanceof TypeError || err instanceof SyntaxError
-      ? "Couldn't reach the sheet. Check your connection and try again."
-      : err.message;
+    msg.textContent = problem(err);
   } finally {
     buttons.forEach((b) => (b.disabled = false));
   }
+}
+
+// Who is using this phone. No accounts: a name, plus the passcode everyone shares.
+function me() {
+  const name = remember.get("name").toLowerCase();
+  return (name && remember.get("passcode") && state.members.find((m) => m.name.toLowerCase() === name)) || null;
 }
 
 function currentIndex() {
@@ -112,16 +121,118 @@ function renderBooks() {
   );
 }
 
-function nameSelect() {
-  const select = el("select", { name: "name", required: true }, el("option", { value: "" }, "Pick your name"));
-  state.members.forEach((m) => select.append(el("option", { value: m.name }, m.name)));
-  const saved = remember.get("name");
-  if (state.members.some((m) => m.name === saved)) select.value = saved;
-  return select;
+function whoForm() {
+  const select = el("select", { name: "pick", required: true }, el("option", { value: "" }, "Choose…"));
+  state.members.forEach((m) => select.append(el("option", { value: "=" + m.name }, m.name)));
+  select.append(el("option", { value: "new" }, "I'm new here"));
+  const typed = el("input", { name: "typed", maxLength: 40, autocomplete: "given-name" });
+  const newName = el("label", { hidden: true }, "Your first name", typed);
+  const sync = () => {
+    newName.hidden = select.value !== "new";
+    typed.required = !newName.hidden;
+  };
+  select.addEventListener("change", sync);
+  if (!state.members.length) select.value = "new";
+  sync();
+  const form = el("form", { className: "panel" },
+    el("h3", {}, "Who are you?"),
+    el("div", { className: "pair" },
+      el("label", {}, "Your name", select),
+      newName,
+      el("label", {}, "Club passcode", el("input", { name: "passcode", required: true, maxLength: 60, autocomplete: "off", value: remember.get("passcode") }))),
+    el("p", { className: "msg", role: "status" }),
+    el("button", { type: "submit" }, "That's me"),
+    el("p", { className: "hint" }, "You only do this once on each device. The passcode is in the WhatsApp group. This page is public, so stick to first names."));
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const isNew = select.value === "new";
+    const name = (isNew ? typed.value : select.value.slice(1)).trim();
+    submit(form, { action: "join", name, isNew, passcode: form.elements.passcode.value }, () => {
+      remember.set("name", name);
+      render();
+    });
+  });
+  return form;
 }
 
-function passcodeInput() {
-  return el("input", { name: "passcode", required: true, maxLength: 60, autocomplete: "off", value: remember.get("passcode") });
+// Ticks show straight away and save one after another, so quick taps can't overwrite each other.
+let saving = Promise.resolve();
+let waiting = 0;
+function tick(month, done) {
+  const user = me();
+  const payload = { action: "progress", name: user.name, month, done, passcode: remember.get("passcode") };
+  const paint = (on) => {
+    const m = me();
+    if (m) m.done = on ? [...new Set([...m.done, month])] : m.done.filter((x) => x !== month);
+  };
+  paint(done);
+  renderProgress("Saving…", false, month);
+  waiting++;
+  saving = saving.then(async () => {
+    const before = state;
+    try {
+      await send(payload);
+      if (waiting > 1) state = before;
+      waiting--;
+      if (!waiting) renderProgress("Saved.", false, month);
+    } catch (err) {
+      waiting--;
+      paint(!done);
+      renderProgress(problem(err), true, month);
+    }
+  });
+}
+
+function renderProgress(note = "", bad = false, focus = "") {
+  const box = $("progress-body");
+  const hadFocus = focus && box.contains(document.activeElement);
+  const lead = el("p", { className: "lead" }, "Tap a book when you finish it. No deadlines and no judgment.");
+  if (status !== "ready") {
+    const text = {
+      off: "Progress tracking isn't switched on yet.",
+      loading: "Loading everyone's progress…",
+      error: "Couldn't load everyone's progress. Refresh the page to try again.",
+    }[status];
+    box.replaceChildren(lead, el("p", { className: "empty" }, text));
+    return;
+  }
+
+  const user = me();
+  const parts = [lead];
+  if (user) {
+    const swap = el("button", { type: "button", className: "plain" }, `Not ${user.name}?`);
+    swap.addEventListener("click", () => { remember.set("name", ""); render(); });
+    const grid = el("div", { className: "ticks" });
+    state.books.forEach((b) => {
+      const on = user.done.includes(b.month);
+      const button = el("button", { type: "button", className: "tick", disabled: !b.book },
+        el("span", { className: "box" }, on ? "✓" : ""),
+        el("span", {}, el("small", {}, b.month), b.book || "Not picked yet"));
+      button.dataset.month = b.month;
+      button.querySelector(".box").setAttribute("aria-hidden", "true");
+      button.setAttribute("aria-pressed", String(on));
+      button.addEventListener("click", () => tick(b.month, !on));
+      grid.append(button);
+    });
+    parts.push(el("div", { className: "panel" },
+      el("div", { className: "head" }, el("h3", {}, `Your books, ${user.name}`), swap),
+      grid,
+      el("p", { className: bad ? "msg bad" : "msg", role: "status" }, note)));
+  } else {
+    parts.push(whoForm());
+  }
+
+  if (state.members.length) {
+    parts.push(el("ul", { className: "board" }, ...state.members.map((m) => {
+      const n = state.books.filter((b) => m.done.includes(b.month)).length;
+      const dots = el("span", { className: "dots" }, ...state.books.map((b) =>
+        el("i", { className: m.done.includes(b.month) ? "on" : "", title: `${b.month}: ${b.book || "not picked yet"}` }, b.month[0])));
+      dots.setAttribute("aria-hidden", "true");
+      return el("li", {}, el("strong", {}, m.name), dots, el("span", { className: "count" }, `${n} of ${state.books.length}`));
+    })));
+  }
+  box.replaceChildren(...parts);
+  if (hadFocus) box.querySelector(`[data-month="${focus}"]`)?.focus({ preventScroll: true });
 }
 
 function renderVote(note = "") {
@@ -146,11 +257,7 @@ function renderVote(note = "") {
     box.replaceChildren(heading, el("p", { className: "empty" }, text));
     return;
   }
-  if (!state.members.length) {
-    box.replaceChildren(heading, el("p", { className: "empty" }, "Add yourself to the idiots below, then you can suggest and vote."));
-    return;
-  }
-
+  const user = me();
   const options = state.suggestions.filter((s) => s.month === poll.month);
   if (open) options.sort((a, b) => b.votes - a.votes);
   const most = Math.max(1, ...options.map((s) => s.votes));
@@ -160,7 +267,7 @@ function renderVote(note = "") {
   const mine = remember.get("vote-" + poll.month);
   options.forEach((s) => {
     const row = el("label", { className: "option" });
-    if (open) row.append(el("input", { type: "radio", name: "id", value: s.id, required: true, checked: s.id === mine }));
+    if (open && user) row.append(el("input", { type: "radio", name: "id", value: s.id, required: true, checked: s.id === mine }));
     row.append(el("span", { className: "what" }, el("strong", {}, s.title),
       el("span", {}, [s.author, `suggested by ${s.by}`].filter(Boolean).join(", "))));
     if (open) {
@@ -171,102 +278,49 @@ function renderVote(note = "") {
     voteForm.append(row);
   });
   if (!options.length) voteForm.append(el("p", { className: "empty" }, "No suggestions yet. Be the first."));
-  if (open && options.length) {
+  if (open && user && options.length) {
     voteForm.append(
-      el("div", { className: "pair" }, el("label", {}, "Your name", nameSelect()), el("label", {}, "Club passcode", passcodeInput())),
       el("p", { className: "msg", role: "status" }, note),
       el("button", { type: "submit" }, "Vote"),
-      el("p", { className: "hint" }, "One vote each. Voting again changes your vote."));
+      el("p", { className: "hint" }, `Voting as ${user.name}. One vote each, and voting again changes it.`));
     voteForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(voteForm));
-      submit(voteForm, { action: "vote", month: poll.month, ...f }, () => {
-        remember.set("name", f.name);
+      submit(voteForm, { action: "vote", month: poll.month, id: f.id, name: user.name, passcode: remember.get("passcode") }, () => {
         remember.set("vote-" + poll.month, f.id);
         render("Vote saved.");
       });
     });
   }
   parts.push(voteForm);
+  if (!user) {
+    parts.push(el("p", {}, el("a", { href: "#progress" }, "Pick your name"), " first, then you can suggest and vote."));
+    box.replaceChildren(...parts);
+    return;
+  }
 
   const suggest = el("form", { className: "panel" },
     el("h3", {}, "Suggest a book"),
     el("div", { className: "pair" },
       el("label", {}, "Title", el("input", { name: "title", required: true, maxLength: 120 })),
-      el("label", {}, "Author", el("input", { name: "author", required: true, maxLength: 80 })),
-      el("label", {}, "Your name", nameSelect()),
-      el("label", {}, "Club passcode", passcodeInput())),
+      el("label", {}, "Author", el("input", { name: "author", required: true, maxLength: 80 }))),
     el("p", { className: "msg", role: "status" }),
     el("button", { type: "submit" }, "Suggest book"));
   suggest.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(suggest));
-    submit(suggest, { action: "suggest", month: poll.month, ...f }, () => {
-      remember.set("name", f.name);
-      render();
-    });
+    submit(suggest, { action: "suggest", month: poll.month, ...f, name: user.name, passcode: remember.get("passcode") }, () => render());
   });
   parts.push(suggest);
   box.replaceChildren(...parts);
 }
 
-function renderMembers() {
-  const box = $("member-list");
-  $("add-member").hidden = status !== "ready";
-  if (status !== "ready" || !state.members.length) {
-    const text = {
-      off: "Introductions aren't switched on yet.",
-      loading: "Loading the idiots…",
-      error: "Couldn't load the members. Refresh the page to try again.",
-      ready: "Nobody here yet. Someone has to go first.",
-    }[status];
-    box.replaceChildren(el("p", { className: "empty" }, text));
-    return;
-  }
-  box.replaceChildren(el("ul", { className: "people" }, ...state.members.map((m) => {
-    const edit = el("button", { type: "button", className: "plain" }, "Edit");
-    edit.setAttribute("aria-label", `Edit ${m.name}'s intro`);
-    edit.addEventListener("click", () => openMember(m));
-    return el("li", {},
-      el("div", { className: "head" }, el("h3", {}, m.name), edit),
-      m.connection ? el("p", { className: "hint" }, m.connection) : null,
-      m.about ? el("p", {}, m.about) : null,
-      m.genre ? el("p", {}, el("b", {}, "Reads: "), m.genre) : null,
-      m.book ? el("p", {}, el("b", {}, "All-time favorite: "), m.book) : null);
-  })));
-}
-
-let editing = false;
-function openMember(member) {
-  const form = $("member-form");
-  form.reset();
-  editing = Boolean(member);
-  $("member-title").textContent = member ? `Edit ${member.name}'s intro` : "Introduce yourself";
-  for (const key of ["name", "connection", "about", "genre", "book"]) form.elements[key].value = member ? member[key] : "";
-  form.elements.name.readOnly = editing;
-  form.elements.passcode.value = remember.get("passcode");
-  form.querySelector(".msg").textContent = "";
-  $("member-dialog").showModal();
-}
-
 function render(note) {
   renderCurrent();
   renderBooks();
+  renderProgress();
   renderVote(note);
-  renderMembers();
 }
-
-$("add-member").addEventListener("click", () => openMember(null));
-$("member-cancel").addEventListener("click", () => $("member-dialog").close());
-$("member-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const f = Object.fromEntries(new FormData(e.target));
-  submit(e.target, { action: "member", edit: editing, ...f }, () => {
-    remember.set("name", f.name.trim());
-    $("member-dialog").close();
-    render();
-  });
-});
 
 if (CONFIG.GOODREADS_URL) {
   $("goodreads").hidden = false;

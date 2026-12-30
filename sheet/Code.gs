@@ -4,7 +4,8 @@
  */
 const TABS = {
   Books: ['Month', 'Book', 'Author', 'Genre', 'Vote opens', 'Vote closes'],
-  Members: ['Name', 'Connection', 'About', 'Favorite genre', 'Favorite book'],
+  Members: ['Name'],
+  Progress: ['Name', 'Month finished'],
   Suggestions: ['Id', 'Month', 'Title', 'Author', 'Suggested by'],
   Votes: ['Month', 'Name', 'Suggestion id'],
   Settings: ['Setting', 'Value'],
@@ -49,7 +50,8 @@ function doPost(e) {
     lock.waitLock(15000);
     try {
       checkPasscode(p.passcode);
-      if (p.action === 'member') saveMember(p);
+      if (p.action === 'join') join(p);
+      else if (p.action === 'progress') saveProgress(p);
       else if (p.action === 'suggest') saveSuggestion(p);
       else if (p.action === 'vote') saveVote(p);
       else throw new Error('Unknown action.');
@@ -120,11 +122,15 @@ function books() {
 
 function readState() {
   const votes = rows('Votes');
+  const progress = rows('Progress');
   return {
     today: today(),
     books: books(),
     members: rows('Members').filter(function (r) { return text(r[0]); }).map(function (r) {
-      return { name: text(r[0]), connection: text(r[1]), about: text(r[2]), genre: text(r[3]), book: text(r[4]) };
+      return {
+        name: text(r[0]),
+        done: progress.filter(function (x) { return same(x[0], r[0]); }).map(function (x) { return text(x[1]); }),
+      };
     }),
     suggestions: rows('Suggestions').filter(function (r) { return text(r[0]); }).map(function (r) {
       return {
@@ -137,7 +143,7 @@ function readState() {
 
 function memberName(given) {
   const row = rows('Members').filter(function (r) { return text(r[0]) && same(r[0], given); })[0];
-  if (!row) throw new Error('Add yourself to the idiots first.');
+  if (!row) throw new Error('Pick your name under Progress first.');
   return text(row[0]);
 }
 
@@ -147,15 +153,22 @@ function poll(month) {
   return b;
 }
 
-function saveMember(p) {
+function join(p) {
   const name = clean(p.name, 40);
   if (!name) throw new Error('Add your first name.');
-  const row = plain([name, clean(p.connection, 200), clean(p.about, 400), clean(p.genre, 80), clean(p.book, 120)]);
-  const i = rows('Members').findIndex(function (r) { return same(r[0], name); });
-  if (i >= 0 && !p.edit) throw new Error("There's already a " + name + '. Edit that card, or add an initial.');
-  if (i < 0 && p.edit) throw new Error("Couldn't find " + name + '. Refresh the page.');
-  if (i >= 0) tab('Members').getRange(i + 2, 1, 1, row.length).setValues([row]);
-  else tab('Members').appendRow(row);
+  const exists = rows('Members').some(function (r) { return same(r[0], name); });
+  if (p.isNew && exists) throw new Error("There's already a " + name + '. Pick it from the list if that is you, or add an initial.');
+  if (!p.isNew) return memberName(name);
+  tab('Members').appendRow(plain([name]));
+}
+
+function saveProgress(p) {
+  const name = memberName(p.name);
+  const b = books().filter(function (x) { return x.month === p.month; })[0];
+  if (!b || !b.book) throw new Error("That month's book isn't picked yet.");
+  const i = rows('Progress').findIndex(function (r) { return same(r[0], name) && text(r[1]) === b.month; });
+  if (p.done && i < 0) tab('Progress').appendRow(plain([name, b.month]));
+  if (!p.done && i >= 0) tab('Progress').deleteRow(i + 2);
 }
 
 function saveSuggestion(p) {
