@@ -170,6 +170,8 @@ button:disabled { opacity: .55; cursor: wait; }
 .tick:disabled .box { border-style: dashed; border-color: var(--line); }
 .share { justify-self: start; padding: .65rem 1.2rem; border-radius: 8px; background: var(--teal); color: #fff; font-weight: 700; text-decoration: none; }
 .share:hover { background: var(--night); }
+.message { white-space: pre-line; padding: .9rem 1rem; border-radius: 8px; background: var(--page); }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .latest { margin: 2rem 0 .25rem; }
 .updates { list-style: none; margin: 0; padding: 0; }
 .updates li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }

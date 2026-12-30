@@ -24,6 +24,12 @@ If a link gets out, clear that person's **Key** cell and make links again. The o
 
 If you change `Code.gs` later, use **Deploy > Manage deployments > Edit > New version** so the URL stays the same.
 
+## Post updates to WhatsApp
+
+Members can post their own news: after ticking a book, they get a **Tell the WhatsApp group** button. It's optional.
+
+Type `yes` in the **Organizer** column of the **Members** tab for whoever posts to the group. When they open the site with their own link, a **WhatsApp update** panel lists everything ticked since the last post. Press **Open in WhatsApp**, choose the group and send, then press **Mark as posted**. Organizers share one list, so only one of them needs to do it.
+
 ## Put it online
 
 In the repo on GitHub: **Settings > Pages**, deploy from a branch, choose `main` and `/ (root)`.

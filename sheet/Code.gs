@@ -7,8 +7,8 @@ const SITE = 'https://sdooodly.github.io/iliterate-idiots/';
 
 const TABS = {
   Books: ['Month', 'Book', 'Author', 'Genre', 'Vote opens', 'Vote closes'],
-  Members: ['Name', 'Key (private)', 'Personal link (send only to them)'],
-  Progress: ['Name', 'Month finished', 'Ticked on'],
+  Members: ['Name', 'Key (private)', 'Personal link (send only to them)', 'Organizer (type yes)'],
+  Progress: ['Name', 'Month finished', 'Ticked on', 'Posted to WhatsApp'],
   Suggestions: ['Id', 'Month', 'Title', 'Author', 'Suggested by'],
   Votes: ['Month', 'Name', 'Suggestion id'],
 };
@@ -80,6 +80,7 @@ function doPost(e) {
       const name = findMember(p.key);
       if (!name) throw new Error("Your link doesn't work any more. Ask whoever runs the club for a new one.");
       if (p.action === 'progress') saveProgress(p, name);
+      else if (p.action === 'posted') markPosted(p, name);
       else if (p.action === 'suggest') saveSuggestion(p, name);
       else if (p.action === 'vote') saveVote(p, name);
       else throw new Error('Unknown action.');
@@ -143,6 +144,10 @@ function findMember(key) {
   return row ? text(row[0]) : '';
 }
 
+function isOrganizer(name) {
+  return rows('Members').some(function (r) { return same(r[0], name) && same(r[3], 'yes'); });
+}
+
 function books() {
   return rows('Books').filter(function (r) { return text(r[0]); }).map(function (r) {
     return { month: text(r[0]), book: text(r[1]), author: text(r[2]), genre: text(r[3]), opens: text(r[4]), closes: text(r[5]) };
@@ -153,12 +158,17 @@ function readState(name) {
   if (!name) return { today: today(), me: '', myVotes: {}, books: books(), members: [], updates: [], suggestions: [] };
   const votes = rows('Votes');
   const progress = rows('Progress');
+  const organizer = isOrganizer(name);
   const myVotes = {};
   votes.forEach(function (v) { if (same(v[1], name)) myVotes[text(v[0])] = text(v[2]); });
   return {
     today: today(),
     me: name,
     myVotes: myVotes,
+    organizer: organizer,
+    unposted: !organizer ? [] : progress.filter(function (x) { return text(x[0]) && !text(x[3]); }).map(function (x) {
+      return { name: text(x[0]), month: text(x[1]) };
+    }),
     updates: progress.filter(function (x) { return text(x[0]); }).slice(-8).reverse().map(function (x) {
       return { name: text(x[0]), month: text(x[1]), on: text(x[2]) };
     }),
@@ -190,6 +200,16 @@ function saveProgress(p, name) {
   const i = rows('Progress').findIndex(function (r) { return same(r[0], name) && text(r[1]) === b.month; });
   if (p.done && i < 0) tab('Progress').appendRow(plain([name, b.month, today()]));
   if (!p.done && i >= 0) tab('Progress').deleteRow(i + 2);
+}
+
+// Marks only the updates the organizer was shown, so a tick made meanwhile waits for the next post.
+function markPosted(p, name) {
+  if (!isOrganizer(name)) throw new Error('Only an organizer can do that.');
+  const shown = Array.isArray(p.items) ? p.items : [];
+  rows('Progress').forEach(function (r, i) {
+    const hit = shown.some(function (s) { return same(s.name, r[0]) && same(s.month, r[1]); });
+    if (hit && !text(r[3])) tab('Progress').getRange(i + 2, 4, 1, 1).setValues([["'" + today()]]);
+  });
 }
 
 function saveSuggestion(p, by) {
