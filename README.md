@@ -28,3 +28,7 @@ In the repo on GitHub: **Settings > Pages**, deploy from a branch, choose `main`
 - **Remove a person, suggestion or vote:** delete its row.
 
 The page is public, and the passcode is an honor system: anyone who has it can vote or edit as any member.
+
+## Changing the code
+
+Browsers hold on to old copies of `styles.css`, `script.js` and `config.js` for a while. When you change any of them, raise the `?v=` number next to it in `index.html` so everyone gets the new one.
