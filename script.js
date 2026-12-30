@@ -17,7 +17,7 @@ const FALLBACK_BOOKS = [
 const YEAR = 2027;
 const $ = (id) => document.getElementById(id);
 const connected = Boolean(CONFIG.API_URL);
-let state = { today: localToday(), me: "", myVotes: {}, books: FALLBACK_BOOKS, members: [], suggestions: [] };
+let state = { today: localToday(), me: "", myVotes: {}, books: FALLBACK_BOOKS, members: [], updates: [], suggestions: [] };
 let status = connected ? "loading" : "off"; // off | loading | ready | error
 
 function localToday() {
@@ -141,7 +141,9 @@ function linkNote(what) {
 // Ticks show straight away and save one after another, so quick taps can't overwrite each other.
 let saving = Promise.resolve();
 let waiting = 0;
+let finished = ""; // the month just ticked, so the page can offer to share it
 function tick(month, done) {
+  finished = done ? month : "";
   const payload = { action: "progress", month, done };
   const paint = (on) => {
     const m = me();
@@ -160,9 +162,24 @@ function tick(month, done) {
     } catch (err) {
       waiting--;
       paint(!done);
+      finished = "";
       renderProgress(problem(err), true, month);
     }
   });
+}
+
+// WhatsApp opens with the message written. The person picks the group and presses send.
+function shareLink(user) {
+  const b = state.books.find((x) => x.month === finished);
+  if (!b || !user.done.includes(b.month)) return null;
+  const n = state.books.filter((x) => user.done.includes(x.month)).length;
+  const message = `I just finished ${b.book} by ${b.author}! That's ${n} of ${state.books.length} for me.\n${location.origin}${location.pathname}`;
+  return el("a", {
+    className: "share",
+    href: "https://wa.me/?text=" + encodeURIComponent(message),
+    target: "_blank",
+    rel: "noopener noreferrer",
+  }, "Tell the WhatsApp group");
 }
 
 function renderProgress(note = "", bad = false, focus = "") {
@@ -188,6 +205,7 @@ function renderProgress(note = "", bad = false, focus = "") {
   const swap = el("button", { type: "button", className: "plain" }, "Sign out");
   swap.addEventListener("click", () => {
     key = "";
+    finished = "";
     remember.set("key", "");
     load();
   });
@@ -203,10 +221,11 @@ function renderProgress(note = "", bad = false, focus = "") {
     button.addEventListener("click", () => tick(b.month, !on));
     grid.append(button);
   });
-  parts.push(el("div", { className: "panel" },
+  parts.push(el("div", { className: "panel" }, ...[
     el("div", { className: "head" }, el("h3", {}, `Your books, ${user.name}`), swap),
     grid,
-    el("p", { className: bad ? "msg bad" : "msg", role: "status" }, note)));
+    el("p", { className: bad ? "msg bad" : "msg", role: "status" }, note),
+    shareLink(user)].filter(Boolean)));
 
   if (state.members.length) {
     parts.push(el("ul", { className: "board" }, ...state.members.map((m) => {
@@ -216,6 +235,14 @@ function renderProgress(note = "", bad = false, focus = "") {
       dots.setAttribute("aria-hidden", "true");
       return el("li", {}, el("strong", {}, m.name), dots, el("span", { className: "count" }, `${n} of ${state.books.length}`));
     })));
+  }
+  if (state.updates.length) {
+    parts.push(el("h3", { className: "latest" }, "Latest updates"),
+      el("ul", { className: "updates" }, ...state.updates.map((u) => {
+        const b = state.books.find((x) => x.month === u.month);
+        return el("li", {}, el("span", {}, el("strong", {}, u.name), ` finished ${b && b.book ? b.book : `the ${u.month} book`}`),
+          u.on ? el("span", { className: "hint" }, nice(u.on)) : null);
+      })));
   }
   box.replaceChildren(...parts);
   if (hadFocus) box.querySelector(`[data-month="${focus}"]`)?.focus({ preventScroll: true });

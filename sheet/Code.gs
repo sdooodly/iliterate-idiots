@@ -8,7 +8,7 @@ const SITE = 'https://sdooodly.github.io/iliterate-idiots/';
 const TABS = {
   Books: ['Month', 'Book', 'Author', 'Genre', 'Vote opens', 'Vote closes'],
   Members: ['Name', 'Key (private)', 'Personal link (send only to them)'],
-  Progress: ['Name', 'Month finished'],
+  Progress: ['Name', 'Month finished', 'Ticked on'],
   Suggestions: ['Id', 'Month', 'Title', 'Author', 'Suggested by'],
   Votes: ['Month', 'Name', 'Suggestion id'],
 };
@@ -150,7 +150,7 @@ function books() {
 }
 
 function readState(name) {
-  if (!name) return { today: today(), me: '', myVotes: {}, books: books(), members: [], suggestions: [] };
+  if (!name) return { today: today(), me: '', myVotes: {}, books: books(), members: [], updates: [], suggestions: [] };
   const votes = rows('Votes');
   const progress = rows('Progress');
   const myVotes = {};
@@ -159,6 +159,9 @@ function readState(name) {
     today: today(),
     me: name,
     myVotes: myVotes,
+    updates: progress.filter(function (x) { return text(x[0]); }).slice(-8).reverse().map(function (x) {
+      return { name: text(x[0]), month: text(x[1]), on: text(x[2]) };
+    }),
     books: books(),
     members: rows('Members').filter(function (r) { return text(r[0]); }).map(function (r) {
       return {
@@ -185,7 +188,7 @@ function saveProgress(p, name) {
   const b = books().filter(function (x) { return x.month === p.month; })[0];
   if (!b || !b.book) throw new Error("That month's book isn't picked yet.");
   const i = rows('Progress').findIndex(function (r) { return same(r[0], name) && text(r[1]) === b.month; });
-  if (p.done && i < 0) tab('Progress').appendRow(plain([name, b.month]));
+  if (p.done && i < 0) tab('Progress').appendRow(plain([name, b.month, today()]));
   if (!p.done && i >= 0) tab('Progress').deleteRow(i + 2);
 }
 
