@@ -12,7 +12,7 @@ const OPTIONS = 'Book options'; // Month, Genre, Book, Author, Pages, Why it fit
 // The tabs setup() adds.
 const TABS = {
   Members: ['Name', 'Key (private)', 'Personal link (send only to them)', 'Organizer (type yes)'],
-  Progress: ['Name', 'Month finished', 'Ticked on', 'Posted to WhatsApp'],
+  Progress: ['Name', 'Month finished', 'Ticked on', 'Posted to WhatsApp', 'Status'],
   Suggestions: ['Id', 'Month', 'Title', 'Author', 'Suggested by'],
   'Vote dates': ['Month', 'Vote opens', 'Vote closes'],
   Votes: ['Month', 'Name', 'Suggestion id'],
@@ -182,18 +182,20 @@ function readState(name) {
     today: today(),
     me: name,
     myVotes: myVotes,
+    steps: true, // tells the page this script understands 'reading'
     organizer: organizer,
-    unposted: !organizer ? [] : progress.filter(function (x) { return text(x[0]) && !text(x[3]); }).map(function (x) {
+    unposted: !organizer ? [] : progress.filter(function (x) { return text(x[0]) && !text(x[3]) && !isReading(x); }).map(function (x) {
       return { name: text(x[0]), month: text(x[1]) };
     }),
     updates: progress.filter(function (x) { return text(x[0]); }).slice(-8).reverse().map(function (x) {
-      return { name: text(x[0]), month: text(x[1]), on: text(x[2]) };
+      return { name: text(x[0]), month: text(x[1]), on: text(x[2]), reading: isReading(x) };
     }),
     books: books(),
     members: rows('Members').filter(function (r) { return text(r[0]); }).map(function (r) {
       return {
         name: text(r[0]),
-        done: progress.filter(function (x) { return same(x[0], r[0]); }).map(function (x) { return text(x[1]); }),
+        done: progress.filter(function (x) { return same(x[0], r[0]) && !isReading(x); }).map(function (x) { return text(x[1]); }),
+        reading: progress.filter(function (x) { return same(x[0], r[0]) && isReading(x); }).map(function (x) { return text(x[1]); }),
       };
     }),
     suggestions: choices().map(function (c) {
@@ -209,12 +211,27 @@ function poll(month) {
   return b;
 }
 
+// status is 'reading', 'finished' or '' to clear. A blank Status in the sheet means finished.
 function saveProgress(p, name) {
   const b = books().filter(function (x) { return x.month === p.month; })[0];
   if (!b || !b.book) throw new Error("That month's book isn't picked yet.");
-  const i = rows('Progress').findIndex(function (r) { return same(r[0], name) && text(r[1]) === b.month; });
-  if (p.done && i < 0) tab('Progress').appendRow(plain([name, b.month, today()]));
-  if (!p.done && i >= 0) tab('Progress').deleteRow(i + 2);
+  const status = p.status === undefined ? (p.done ? 'finished' : '') : text(p.status);
+  if (['reading', 'finished', ''].indexOf(status) < 0) throw new Error('Unknown status.');
+  const sheet = tab('Progress');
+  const all = rows('Progress');
+  const i = all.findIndex(function (r) { return same(r[0], name) && text(r[1]) === b.month; });
+  if (!status) {
+    if (i >= 0) sheet.deleteRow(i + 2);
+    return;
+  }
+  if (i >= 0 && isReading(all[i]) === (status === 'reading')) return;
+  if (i >= 0) sheet.deleteRow(i + 2); // so the newest change is always last
+  sheet.getRange(1, 5, 1, 1).setValues([['Status']]);
+  sheet.appendRow(plain([name, b.month, today(), '', status]));
+}
+
+function isReading(row) {
+  return same(row[4], 'reading');
 }
 
 // Marks only the updates the organizer was shown, so a tick made meanwhile waits for the next post.

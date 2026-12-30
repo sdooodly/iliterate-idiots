@@ -41,14 +41,14 @@ const scene = (() => {
     const wide = innerWidth >= 768 || matchMedia("(min-width: 40rem) and (max-height: 32rem)").matches;
     const c = current.getBoundingClientRect();
     lamp.x = c.left + c.width / 2;
-    lamp.y = wide ? H * 0.17 : Math.min(welcome.offsetTop + welcome.offsetHeight + 24, H * 0.56);
+    lamp.y = wide ? H * 0.17 : Math.min(welcome.offsetTop + welcome.offsetHeight + 36, H * 0.56);
     // On phones the moon crosses between the lamp and the book. On wide screens it has the whole sky.
     if (wide) {
       const title = document.createRange(), block = welcome.getBoundingClientRect();
       const right = Math.max(...[...welcome.children].map((e) => { const q = document.createRange(); q.selectNodeContents(e); return q.getBoundingClientRect().right; }));
       title.selectNodeContents(document.querySelector("h1"));
       const short = H < 520;
-      sky = { x0: short ? right + 24 : W * 0.04, x1: W * 0.97, top: H * 0.09, low: H * 0.58, r: short ? 13 : 23, text: { left: block.left, right, top: title.getBoundingClientRect().top + scrollY } };
+      sky = { x0: short ? right + 24 : W * 0.04, x1: W * 0.97, top: Math.max(H * 0.09, document.querySelector("nav").offsetHeight + (short ? 13 : 23) + 6), low: H * 0.58, r: short ? 13 : 23, text: { left: block.left, right, top: title.getBoundingClientRect().top + scrollY } };
     } else {
       sky = { x0: 14, x1: W - 14, top: lamp.y + 62, low: Math.max(lamp.y + 120, document.getElementById("current").getBoundingClientRect().top + scrollY - 6), r: 15, text: null };
     }
@@ -133,7 +133,7 @@ const scene = (() => {
     const x = mid - ((x1 - x0) / 2) * Math.cos(a);
     let y = low - (low - top) * Math.sin(a) ** 0.42;
     // Keep clear of the title.
-    if (text && x + r > text.left - 14 && x - r < text.right && y + r > text.top - 8) y = Math.max(r + 4, text.top - r - 8);
+    if (text && x + r > text.left - 14 && x - r < text.right && y + r > text.top - 8) y = Math.max(top, text.top - r - 8);
     const { angle, growing } = moonPhase(new Date());
     ctx.save();
     ctx.translate(x, y);
@@ -348,7 +348,15 @@ const scene = (() => {
     line.setAttribute("d", d);
     follow();
   }
+  // Marks the section being read in the menu.
+  const links = [...document.querySelectorAll("nav a")], places = links.map((a) => document.querySelector(a.hash));
+  function mark() {
+    const line = innerHeight * 0.4;
+    const at = places.findIndex((p) => { const r = p.getBoundingClientRect(); return r.top <= line && r.bottom > line; });
+    links.forEach((a, i) => (i === at ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+  }
   function follow() {
+    mark();
     root.style.setProperty("--fade", Math.max(0, 1 - scrollY / (innerHeight * 0.35)).toFixed(3));
     if (still) {
       thread.style.clipPath = "none";
@@ -370,17 +378,13 @@ const scene = (() => {
     else requestAnimationFrame(glide);
   }
 
-  // The greeting catches the lamplight letter by letter, then keeps a soft glow.
-  let written = "";
-  function write(text) {
-    const node = document.getElementById("hello");
-    if (text === written) return;
-    written = text;
-    node.textContent = text;
-    layout();
-    if (still || !node.animate) return;
-    node.animate([{ clipPath: "inset(-60% 100% -60% -20%)" }, { clipPath: "inset(-60% -20% -60% -20%)" }], { duration: 500 + text.length * 80, delay: 500, fill: "backwards", easing: "ease-in-out" });
-  }
+  // The greeting is written across the page the first time it comes into view.
+  const hello = document.getElementById("hello");
+  new IntersectionObserver(([entry], watcher) => {
+    if (!entry.isIntersecting) return;
+    watcher.disconnect();
+    if (!still && hello.animate) hello.animate([{ clipPath: "inset(-20% 100% -20% 0)" }, { clipPath: "inset(-20% -5% -20% 0)" }], { duration: 1300, easing: "ease-in-out" });
+  }, { rootMargin: "0px 0px -15% 0px" }).observe(hello);
 
   const button = document.getElementById("motion");
   function setStill(value) {
@@ -405,7 +409,6 @@ const scene = (() => {
   setStill(still);
 
   return {
-    write,
     dim() { dimmed = performance.now(); },
     moonPhase,
     // share: how much of the year the whole club has read, 0 to 1.

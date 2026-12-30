@@ -20,9 +20,9 @@ const connected = Boolean(CONFIG.API_URL);
 let state = { today: localToday(), me: "", myVotes: {}, books: FALLBACK_BOOKS, members: [], updates: [], suggestions: [] };
 let status = connected ? "loading" : "off"; // off | loading | ready | error
 
+// The club keeps Indian time, wherever someone opens the page.
 function localToday() {
-  const d = new Date();
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
 // Everything people type goes through textContent, never innerHTML.
@@ -169,7 +169,8 @@ $("peek").addEventListener("click", () => peek(!peeking));
 function renderHello() {
   if (status === "ready") remember.set("name", state.me);
   const name = key ? remember.get("name") : "";
-  if (name || !key || status !== "loading") scene.write(`Hello, ${name || "reader"}`);
+  $("hello").textContent = name ? `Hello, ${name}` : "The reading list";
+  $("here").hidden = !name;
   const user = me();
   const count = (m) => state.books.filter((b) => m.done.includes(b.month)).length;
   const people = state.members.length;
@@ -219,21 +220,25 @@ function renderBooks(note = "", bad = false, month = "") {
   const user = status === "ready" ? me() : null;
   const now = currentIndex();
   list.replaceChildren(...state.books.map((b, i) => {
-    const on = Boolean(user) && user.done.includes(b.month);
+    const step = user ? stepOf(user, b.month) : "";
+    const on = step === "finished";
     const row = el(user ? "button" : "div", { className: user ? "row tick" : "row" },
       user ? el("span", { className: "box" }) : null,
       el("span", { className: "book" },
         el("strong", {}, b.book || "Readers' choice"),
         b.book ? el("small", {}, b.author, el("span", { className: "genre" }, `, ${b.genre.toLowerCase()}`))
           : el("small", {}, `${b.genre}, by vote`)),
-      el("span", { className: "month" }, b.month));
+      el("span", { className: "side" },
+        el("span", { className: "month" }, b.month),
+        step ? el("span", { className: "step" }, step === "reading" ? "Reading" : "Finished") : null));
     if (user) {
       row.type = "button";
       row.disabled = !b.book;
       row.dataset.month = b.month;
       row.firstElementChild.setAttribute("aria-hidden", "true");
-      row.setAttribute("aria-pressed", String(on));
-      row.addEventListener("click", () => tick(b.month, !on));
+      row.setAttribute("aria-pressed", on ? "true" : step ? "mixed" : "false");
+      row.addEventListener("click", () => tick(b.month, nextStep(step)));
+      if (step === "reading") row.firstElementChild.append(icon("open-book", "open-book"));
       if (on) row.firstElementChild.innerHTML = '<svg viewBox="0 0 44 32"><path pathLength="1" d="M5 17q4 2 7 9Q20 8 40 3" /></svg>';
       if (on && b.month === finished) {
         // The list is redrawn when the save lands, so pick the signature up where it was.
@@ -264,27 +269,34 @@ let saving = Promise.resolve();
 let waiting = 0;
 let finished = ""; // the month just ticked, so the page can offer to share it
 let signedAt = 0; // when the quill started signing that tick
-function tick(month, done) {
-  finished = done ? month : "";
+// One tap: reading. Two: finished. Three: clear. An older script only knows finished.
+const stepOf = (m, month) => (m.done.includes(month) ? "finished" : (m.reading || []).includes(month) ? "reading" : "");
+const nextStep = (now) => (state.steps ? { "": "reading", reading: "finished", finished: "" }[now] : now ? "" : "finished");
+function tick(month, step) {
+  const before = stepOf(me(), month);
+  finished = step === "finished" ? month : "";
   signedAt = performance.now();
-  const payload = { action: "progress", month, done };
-  const paint = (on) => {
+  const payload = { action: "progress", month, status: step, done: step === "finished" };
+  const paint = (to) => {
     const m = me();
-    if (m) m.done = on ? [...new Set([...m.done, month])] : m.done.filter((x) => x !== month);
+    if (!m) return;
+    m.done = m.done.filter((x) => x !== month);
+    m.reading = (m.reading || []).filter((x) => x !== month);
+    if (to) (to === "finished" ? m.done : m.reading).push(month);
   };
-  paint(done);
+  paint(step);
   redraw("Saving…", false, month);
   waiting++;
   saving = saving.then(async () => {
-    const before = state;
+    const latest = state;
     try {
       await send(payload);
-      if (waiting > 1) state = before;
+      if (waiting > 1) state = latest;
       waiting--;
-      if (!waiting) redraw("Saved.", false, month);
+      if (!waiting) redraw(step === "reading" ? "Enjoy! Tap again when you finish." : "Saved.", false, month);
     } catch (err) {
       waiting--;
-      paint(!done);
+      paint(before);
       finished = "";
       redraw(problem(err), true, month);
     }
@@ -335,17 +347,20 @@ function renderProgress() {
   letters.setAttribute("aria-hidden", "true");
   const rows = [...state.members].sort((a, b) => count(b) - count(a) || a.name.localeCompare(b.name)).map((m) => {
     const dots = el("span", { className: "dots" }, ...state.books.map((b) =>
-      el("i", { className: m.done.includes(b.month) ? "on" : "", title: `${b.month}: ${b.book || "not picked yet"}` })));
+      el("i", {
+        className: { finished: "on", reading: "half" }[stepOf(m, b.month)] || "",
+        title: `${b.month}: ${b.book || "not picked yet"}`,
+      })));
     dots.setAttribute("aria-hidden", "true");
     return el("li", {}, el("strong", {}, m.name), dots,
-      el("span", { className: "count" }, String(count(m)), el("span", { className: "unseen" }, ` of ${state.books.length} books`)));
+      el("span", { className: "count" }, String(count(m)), el("span", { className: "unseen" }, ` of ${state.books.length} books${(m.reading || []).length ? ", reading now" : ""}`)));
   });
   const parts = [el("ul", { className: "board" }, letters, ...rows)];
   if (state.updates.length) {
     parts.push(toggle("updates", "Latest updates",
       el("ul", { className: "updates" }, ...state.updates.map((u) => {
         const b = state.books.find((x) => x.month === u.month);
-        return el("li", {}, el("span", {}, el("strong", {}, u.name), ` finished ${b && b.book ? b.book : `the ${u.month} book`}`),
+        return el("li", {}, el("span", {}, el("strong", {}, u.name), ` ${u.reading ? "started" : "finished"} ${b && b.book ? b.book : `the ${u.month} book`}`),
           u.on ? el("span", { className: "hint" }, nice(u.on)) : null);
       }))));
   }
@@ -433,6 +448,7 @@ function renderVote(note = "") {
   }
   const typed = (name, max) => el("input", { name, required: true, maxLength: max, value: draft[name] || "" });
   const suggest = el("form", { className: "panel" },
+    el("h3", {}, "Suggest a book"),
     el("div", { className: "pair" },
       el("label", {}, "Title", typed("title", 120)),
       el("label", {}, "Author", typed("author", 80))),
@@ -443,13 +459,12 @@ function renderVote(note = "") {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(suggest));
     submit(suggest, { action: "suggest", month: poll.month, ...f }, () => {
-      opened.delete("suggest");
       draft = {};
       render();
       announce("Suggestion saved.");
     });
   });
-  parts.push(toggle("suggest", "Suggest a book", suggest));
+  parts.push(suggest);
   const field = box.contains(document.activeElement) && document.activeElement.name;
   box.replaceChildren(...parts);
   if (field && suggest.elements[field]) {

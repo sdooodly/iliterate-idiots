@@ -4,26 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Iliterate idiots</title>
-    <link rel="icon" href="icon.svg?v=20" type="image/svg+xml" />
-    <link rel="icon" href="icon-32.png?v=20" sizes="32x32" type="image/png" />
-    <link rel="apple-touch-icon" href="icon-180.png?v=20" />
+    <link rel="icon" href="icon.svg?v=26" type="image/svg+xml" />
+    <link rel="icon" href="icon-32.png?v=26" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="icon-180.png?v=26" />
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#07131c" />
-    <meta name="description" content="A book club started by Sdoo and Ana under a giant streetlight on an empty road in Rajasthan." />
+    <meta name="description" content="A book club started by Sdoo and Ana under a streetlight on an empty road in Rajasthan." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://sdooodly.github.io/iliterate-idiots/" />
     <meta property="og:title" content="Iliterate idiots, a book club by Sdoo &amp; Ana" />
-    <meta property="og:description" content="A book club started by Sdoo and Ana under a giant streetlight on an empty road in Rajasthan." />
+    <meta property="og:description" content="A book club started by Sdoo and Ana under a streetlight on an empty road in Rajasthan." />
     <meta property="og:image" content="https://sdooodly.github.io/iliterate-idiots/preview.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A streetlight glowing over an empty road at night, beside the words Iliterate idiots" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="fonts/manufacturing-consent-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=20" />
-    <script src="config.js?v=20" defer></script>
-    <script src="scene.js?v=20" defer></script>
-    <script src="script.js?v=20" defer></script>
+    <link rel="stylesheet" href="styles.css?v=26" />
+    <script src="config.js?v=26" defer></script>
+    <script src="scene.js?v=26" defer></script>
+    <script src="script.js?v=26" defer></script>
   </head>
   <body>
     <a class="skip" href="#books">Skip to the reading list</a>
@@ -41,6 +41,10 @@
         <path d="M50 18C40 2 14 0 5 22-6 50 12 92 50 122 88 92 106 50 95 22 86 0 60 2 50 18Z" fill="currentColor" mask="url(#splits)" />
         <path d="M50 18V112" fill="none" stroke="#12323c" stroke-width="4" stroke-linecap="round" />
       </symbol>
+      <symbol id="open-book" viewBox="0 0 28 28">
+        <path d="M14 8C11 5.6 7 5 3 5.6V21c4-.6 8 0 11 2.4C17 21 21 20.400 25 21V5.600C21 5 17 5.600 14 8Z" fill="#f0c169" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        <path d="M14 8v15" stroke="currentColor" stroke-width="2" />
+      </symbol>
       <symbol id="seal" viewBox="0 0 64 64">
         <path d="M32 3c7-2 9 4 15 5s10 5 10 11 5 8 4 14-6 7-7 13-6 10-12 10-9 6-15 4-8-6-14-8-7-7-7-13-5-9-2-15 6-6 8-12S25 5 32 3Z" fill="#8e1f1b" />
         <circle cx="32" cy="32" r="20" fill="#a52a22" stroke="#6f1512" stroke-width="2" />
@@ -54,16 +58,16 @@
       <canvas id="night"></canvas>
     </div>
 
+    <nav aria-label="Sections">
+      <a href="#books">Books</a>
+      <a href="#progress">Progress</a>
+      <a href="#vote">Vote</a>
+    </nav>
+
     <header class="hero">
-      <nav aria-label="Sections">
-        <a href="#books">Books</a>
-        <a href="#progress">Progress</a>
-        <a href="#vote">Vote</a>
-      </nav>
       <div class="welcome">
         <h1>Iliterate idiots</h1>
-        <p class="hello"><span id="hello"></span></p>
-        <p id="intro">A book club started by Sdoo and Ana under a giant streetlight on an empty road in Rajasthan.</p>
+        <p id="intro">A book club started by Sdoo and Ana under a streetlight on an empty road in Rajasthan.</p>
       </div>
       <div class="current">
         <div id="current" aria-live="polite"></div>
@@ -76,7 +80,8 @@
       <svg class="quill guide" aria-hidden="true"><use href="#quill" /></svg>
 
       <section class="page" id="books">
-        <h2>The reading list</h2>
+        <h2><span id="hello">The reading list</span></h2>
+        <p class="lead" id="here" hidden>Here's the reading list.</p>
         <ol class="list" id="book-list"></ol>
       </section>
 
@@ -98,10 +103,12 @@
     <noscript><p class="nojs">This page needs JavaScript to show the reading list.</p></noscript>
 
     <footer>
+      <div class="controls">
+        <button type="button" class="ghost" id="sign-out" hidden>Sign out</button>
+        <button type="button" class="ghost" id="motion">Pause motion</button>
+      </div>
       <p id="goodreads" hidden><a>Find us on Goodreads</a></p>
-      <p><a href="https://github.com/sdooodly">© 2026 sdooodly</a></p>
-      <button type="button" class="plain" id="sign-out" hidden>Sign out</button>
-      <button type="button" class="plain" id="motion">Pause motion</button>
+      <p class="mark"><a href="https://github.com/sdooodly">© sdooodly</a></p>
     </footer>
   </body>
 </html>
