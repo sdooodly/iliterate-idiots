@@ -28,7 +28,7 @@ If you change `Code.gs` later, use **Deploy > Manage deployments > Edit > New ve
 
 Members can post their own news: after ticking a book, they get a **Tell the WhatsApp group** button. It's optional.
 
-Type `yes` in the **Organizer** column of the **Members** tab for whoever posts to the group. When they open the site with their own link, a **WhatsApp update** panel lists everything ticked since the last post. Press **Open in WhatsApp**, choose the group and send, then press **Mark as posted**. Organizers share one list, so only one of them needs to do it.
+To post a round-up yourself, open **Latest updates** on the site to see who finished what.
 
 ## Put it online
 

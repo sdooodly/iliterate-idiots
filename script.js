@@ -254,36 +254,6 @@ function shareLink(user) {
   }, "Tell the WhatsApp group");
 }
 
-// Only organizers get this. It gathers everything ticked since the last post into one message.
-function postPanel() {
-  const items = state.unposted || [];
-  if (!state.organizer) return null;
-  if (!items.length) {
-    return toggle("post", "WhatsApp update (nothing new)", el("p", {}, "Nothing new since your last post."));
-  }
-  const line = (u) => {
-    const b = state.books.find((x) => x.month === u.month);
-    return `${u.name} finished ${b && b.book ? b.book : `the ${u.month} book`}`;
-  };
-  const message = ["📚 Book club update", ...items.map((u) => "• " + line(u)), "", location.origin + location.pathname].join("\n");
-  const open = el("a", {
-    className: "share",
-    href: "https://wa.me/?text=" + encodeURIComponent(message),
-    target: "_blank",
-    rel: "noopener noreferrer",
-  }, "Open in WhatsApp");
-  const form = el("form", { className: "panel" },
-    el("p", { className: "hint" }, "Only organizers see this. Post it to the group, then mark it as posted so it doesn't come up again."),
-    el("p", { className: "message" }, message),
-    el("p", { className: "msg", role: "status" }),
-    el("div", { className: "actions" }, open, el("button", { type: "submit", className: "plain" }, "Mark as posted")));
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    submit(form, { action: "posted", items }, () => render());
-  });
-  return toggle("post", `WhatsApp update (${items.length} new)`, form);
-}
-
 function renderProgress(note = "", bad = false, focus = "") {
   renderHello();
   const box = $("progress-body");
@@ -339,8 +309,6 @@ function renderProgress(note = "", bad = false, focus = "") {
     el("p", { className: bad ? "msg bad" : "msg", role: "status" }, note),
     shareLink(user),
     toggle("mine", "The rest of my books", rest, swap)].filter(Boolean)));
-  const post = postPanel();
-  if (post) parts.push(post);
 
   // Whoever has read the most comes first.
   const count = (m) => state.books.filter((b) => m.done.includes(b.month)).length;
