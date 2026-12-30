@@ -277,21 +277,16 @@ const scene = (() => {
     else requestAnimationFrame(glide);
   }
 
-  // Writes the greeting once, then leaves the quill resting beside it.
+  // The greeting catches the lamplight letter by letter, then keeps a soft glow.
   let written = "";
   function write(text) {
-    const node = document.getElementById("hello"), quill = document.getElementById("hello-quill");
+    const node = document.getElementById("hello");
     if (text === written) return;
     written = text;
     node.textContent = text;
     layout();
     if (still || !node.animate) return;
-    const w = node.offsetWidth, time = 500 + text.length * 95;
-    node.animate([{ clipPath: "inset(-20% 100% -20% 0)" }, { clipPath: "inset(-20% -4% -20% 0)" }], { duration: time, easing: "linear" });
-    const steps = 16;
-    quill.animate(Array.from({ length: steps + 1 }, (_, i) => ({
-      transform: `translate(${-w * (1 - i / steps)}px, ${i === steps ? 0 : i % 2 ? -7 : 2}px) rotate(${i === steps ? 24 : i % 2 ? 30 : 20}deg)`,
-    })), { duration: time, easing: "linear" });
+    node.animate([{ clipPath: "inset(-60% 100% -60% -20%)" }, { clipPath: "inset(-60% -20% -60% -20%)" }], { duration: 500 + text.length * 80, delay: 500, fill: "backwards", easing: "ease-in-out" });
   }
 
   const button = document.getElementById("motion");

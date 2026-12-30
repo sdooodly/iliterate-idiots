@@ -17,10 +17,10 @@
     <meta property="og:image:alt" content="A streetlight glowing over an empty road at night, beside the words Iliterate idiots" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="fonts/manufacturing-consent-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=16" />
-    <script src="config.js?v=16" defer></script>
-    <script src="scene.js?v=16" defer></script>
-    <script src="script.js?v=16" defer></script>
+    <link rel="stylesheet" href="styles.css?v=17" />
+    <script src="config.js?v=17" defer></script>
+    <script src="scene.js?v=17" defer></script>
+    <script src="script.js?v=17" defer></script>
   </head>
   <body>
     <svg width="0" height="0" class="defs" aria-hidden="true">
@@ -30,9 +30,11 @@
         <path d="M23 6Q25 60 20 104" fill="none" stroke="#a8874f" stroke-width="1.6" />
         <path d="M17.8 98h4.6L20 119Z" fill="#e0b04e" />
       </symbol>
-      <symbol id="ornament" viewBox="0 0 160 24">
-        <path d="M80 3l8 9-8 9-8-9Z" fill="currentColor" />
-        <path d="M66 12C52 2 40 22 28 12S10 8 4 12M94 12c14-10 26 10 38 0s18-4 24 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <mask id="splits" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="150"><rect x="-10" y="-10" width="120" height="150" fill="#fff" /><g fill="#000"><path d="M0-3.6Q-24-3.4 -40 0Q-24 3.4 0 3.6L9 6V-6Z" transform="translate(97 34) rotate(-24)"/><path d="M0-3.6Q-24-3.4 -40 0Q-24 3.4 0 3.6L9 6V-6Z" transform="translate(3 34) scale(-1 1) rotate(-24)"/><path d="M0-3.6Q-23-3.4 -38 0Q-23 3.4 0 3.6L9 6V-6Z" transform="translate(99 54) rotate(-6)"/><path d="M0-3.6Q-23-3.4 -38 0Q-23 3.4 0 3.6L9 6V-6Z" transform="translate(1 54) scale(-1 1) rotate(-6)"/><path d="M0-3.6Q-20-3.4 -34 0Q-20 3.4 0 3.6L9 6V-6Z" transform="translate(92 73) rotate(14)"/><path d="M0-3.6Q-20-3.4 -34 0Q-20 3.4 0 3.6L9 6V-6Z" transform="translate(8 73) scale(-1 1) rotate(14)"/><path d="M0-3.6Q-16-3.4 -27 0Q-16 3.4 0 3.6L9 6V-6Z" transform="translate(78 90) rotate(34)"/><path d="M0-3.6Q-16-3.4 -27 0Q-16 3.4 0 3.6L9 6V-6Z" transform="translate(22 90) scale(-1 1) rotate(34)"/><ellipse cx="63" cy="37" rx="4.6" ry="2.2" transform="rotate(-18 63 37)"/><ellipse cx="62" cy="57" rx="4.6" ry="2.2" transform="rotate(-4 62 57)"/><ellipse cx="59" cy="75" rx="4.6" ry="2.2" transform="rotate(14 59 75)"/><ellipse cx="37" cy="37" rx="4.6" ry="2.2" transform="rotate(18 37 37)"/><ellipse cx="38" cy="57" rx="4.6" ry="2.2" transform="rotate(4 38 57)"/><ellipse cx="41" cy="75" rx="4.6" ry="2.2" transform="rotate(-14 41 75)"/></g></mask>
+      <symbol id="leaf" viewBox="0 0 100 134" overflow="visible">
+        <path d="M50 16Q49 4 54-8" fill="none" stroke="#8fa565" stroke-width="3.4" stroke-linecap="round" />
+        <path d="M50 18C40 2 14 0 5 22-6 50 12 92 50 122 88 92 106 50 95 22 86 0 60 2 50 18Z" fill="currentColor" mask="url(#splits)" />
+        <path d="M50 18V112" fill="none" stroke="#c9c98a" stroke-width="2" stroke-linecap="round" opacity=".75" />
       </symbol>
       <symbol id="seal" viewBox="0 0 64 64">
         <path d="M32 3c7-2 9 4 15 5s10 5 10 11 5 8 4 14-6 7-7 13-6 10-12 10-9 6-15 4-8-6-14-8-7-7-7-13-5-9-2-15 6-6 8-12S25 5 32 3Z" fill="#8e1f1b" />
@@ -54,7 +56,7 @@
       </nav>
       <div class="welcome">
         <h1>Iliterate idiots</h1>
-        <p class="hello"><span id="hello"></span><svg class="quill" id="hello-quill" aria-hidden="true"><use href="#quill" /></svg></p>
+        <p class="hello"><span id="hello"></span></p>
         <p id="intro">A book club started by Sdoo and Ana, under a giant streetlight on an empty road in Rajasthan.</p>
       </div>
       <div class="current">
@@ -73,17 +75,17 @@
         <ol class="list" id="book-list"></ol>
       </section>
 
-      <svg class="ornament" aria-hidden="true"><use href="#ornament" /></svg>
+      <div class="leaves" aria-hidden="true"><svg><use href="#leaf" /></svg><svg><use href="#leaf" /></svg><svg><use href="#leaf" /></svg></div>
 
       <section class="page" id="progress">
         <h2>Who's read what</h2>
         <div id="progress-body"></div>
       </section>
 
-      <svg class="ornament" aria-hidden="true"><use href="#ornament" /></svg>
+      <div class="leaves" aria-hidden="true"><svg><use href="#leaf" /></svg><svg><use href="#leaf" /></svg><svg><use href="#leaf" /></svg></div>
 
       <section class="page" id="vote">
-        <h2>The vote</h2>
+        <h2 id="vote-title">The vote</h2>
         <div id="vote-body"></div>
       </section>
     </main>

@@ -324,17 +324,19 @@ function renderVote(note = "") {
   const box = $("vote-body");
   // The next month still waiting for a book. Months that have already passed are skipped.
   const poll = state.books.find((b, i) => b.opens && b.closes && !b.book && i >= currentIndex());
+  $("vote-title").textContent = poll ? `The vote - ${poll.genre}` : "The vote";
   if (!poll) {
     box.replaceChildren(el("p", { className: "lead" }, "No votes coming up. Every book is picked."));
     return;
   }
   const closed = state.today > poll.closes;
   const open = !closed && state.today >= poll.opens;
-  const kind = poll.genre.toLowerCase();
+  const [from, to] = [nice(poll.opens), nice(poll.closes)];
+  const dates = from.split(" ")[1] === to.split(" ")[1] ? `${from.split(" ")[0]} to ${to}` : `${from} to ${to}`;
   const heading = el("p", { className: "lead" },
-    closed ? `Voting for the ${poll.month} ${kind} has closed. The winner goes on the reading list soon.`
-      : open ? `Vote for the ${kind} we'll all read in ${poll.month}, until the end of ${nice(poll.closes)}.`
-      : `We'll all read one ${kind} in ${poll.month}. Suggest books now, then vote from ${nice(poll.opens)} to ${nice(poll.closes)}.`);
+    closed ? `Voting for ${poll.month} has closed. The winner goes on the reading list soon.`
+      : open ? `Vote now for the book we'll all read in ${poll.month}! Voting is open from ${dates}.`
+      : `Suggest books for ${poll.month} now! Voting is open from ${dates}.`);
 
   if (status !== "ready") {
     const text = {
@@ -413,6 +415,7 @@ function renderVote(note = "") {
 }
 
 function render(note) {
+  renderHello();
   renderCurrent();
   renderBooks();
   renderProgress();
