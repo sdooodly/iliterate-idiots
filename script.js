@@ -250,8 +250,7 @@ function renderBooks(note = "", bad = false, month = "") {
     const li = el("li", { className: b.book ? "" : "choice" }, row);
     if (i === now) li.setAttribute("aria-current", "true");
     if (user && b.month === month && note) {
-      li.append(el("div", { className: "after" }, ...[
-        el("p", { className: bad ? "msg bad" : "msg" }, note), shareLink(user)].filter(Boolean)));
+      li.append(el("p", { className: bad ? "after msg bad" : "after msg" }, note));
     }
     return li;
   }));
@@ -267,7 +266,7 @@ function linkNote(what) {
 // Ticks show straight away and save one after another, so quick taps can't overwrite each other.
 let saving = Promise.resolve();
 let waiting = 0;
-let finished = ""; // the month just ticked, so the page can offer to share it
+let finished = ""; // the month just finished, so the quill can sign it
 let signedAt = 0; // when the quill started signing that tick
 // One tap: reading. Two: finished. Three: clear. An older script only knows finished.
 const stepOf = (m, month) => (m.done.includes(month) ? "finished" : (m.reading || []).includes(month) ? "reading" : "");
@@ -301,20 +300,6 @@ function tick(month, step) {
       redraw(problem(err), true, month);
     }
   });
-}
-
-// WhatsApp opens with the message written. The person picks the group and presses send.
-function shareLink(user) {
-  const b = state.books.find((x) => x.month === finished);
-  if (!b || !user.done.includes(b.month)) return null;
-  const n = state.books.filter((x) => user.done.includes(x.month)).length;
-  const message = `I just finished ${b.book} by ${b.author}! That's ${n} of ${state.books.length} for me.\n${location.origin}${location.pathname}`;
-  return el("a", {
-    className: "share",
-    href: "https://wa.me/?text=" + encodeURIComponent(message),
-    target: "_blank",
-    rel: "noopener noreferrer",
-  }, "Tell the WhatsApp group");
 }
 
 function redraw(...note) {

@@ -127,7 +127,7 @@ h2 { font-size: var(--heading); color: var(--ink); margin-bottom: 1.1rem; }
 .choice small { color: var(--ink); }
 .list [aria-current] { background: rgb(247 200 108 / .75); }
 .list [aria-current] small { color: var(--ink); }
-.after { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: 0 .6rem .8rem; }
+.after { padding: 0 .6rem .7rem; }
 
 .panel { display: grid; gap: .8rem; padding: .2rem 0 1.1rem; clear: both; }
 #vote .panel { border-top: 1px solid var(--rule); padding-top: 1rem; }
@@ -195,9 +195,8 @@ h2 { font-size: var(--heading); color: var(--ink); margin-bottom: 1.1rem; }
 form label:not(.option) { display: grid; gap: .25rem; }
 input { font: inherit; }
 input:not([type="radio"]) { color: inherit; width: 100%; padding: .55rem .7rem; border: 1px solid #7b6238; border-radius: 3px; background: #fffaf0; }
-button, .share { font: 500 var(--text)/1.3 Alegreya, Georgia, serif; color: #fff3dc; background: var(--red); border: 0; border-radius: 3px; padding: .65rem 1.2rem; min-height: 2.75rem; cursor: pointer; justify-self: start; text-decoration: none; }
-button:hover, .share:hover { background: #651512; }
-button:disabled { cursor: wait; }
+button { font: 500 var(--text)/1.3 Alegreya, Georgia, serif; color: #fff3dc; background: var(--red); border: 0; border-radius: 3px; padding: .65rem 1.2rem; min-height: 2.75rem; cursor: pointer; justify-self: start; text-decoration: none; }
+button:hover, button:disabled { cursor: wait; }
 form button:disabled { opacity: .6; }
 .plain, .plain:hover { background: none; color: var(--red); padding-inline: .4rem; text-decoration: underline; text-underline-offset: 3px; }
 .msg:empty { display: none; }
