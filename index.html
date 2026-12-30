@@ -17,10 +17,10 @@
     <meta property="og:image:alt" content="A streetlight glowing over an empty road at night, beside the words Iliterate idiots" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="fonts/manufacturing-consent-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=15" />
-    <script src="config.js?v=15" defer></script>
-    <script src="scene.js?v=15" defer></script>
-    <script src="script.js?v=15" defer></script>
+    <link rel="stylesheet" href="styles.css?v=16" />
+    <script src="config.js?v=16" defer></script>
+    <script src="scene.js?v=16" defer></script>
+    <script src="script.js?v=16" defer></script>
   </head>
   <body>
     <svg width="0" height="0" class="defs" aria-hidden="true">
@@ -69,8 +69,8 @@
 
       <section class="page" id="books">
         <h2>The reading list</h2>
+        <p class="lead" id="tick-hint" hidden>Tap a book when you finish it.</p>
         <ol class="list" id="book-list"></ol>
-        <button type="button" class="more" id="all-books" aria-controls="book-list"></button>
       </section>
 
       <svg class="ornament" aria-hidden="true"><use href="#ornament" /></svg>
@@ -91,6 +91,7 @@
     <footer>
       <p id="goodreads" hidden><a>Find us on Goodreads</a></p>
       <p><a href="https://github.com/sdooodly">Sdoo &amp; Ana</a></p>
+      <button type="button" class="plain" id="sign-out" hidden>Sign out</button>
       <button type="button" class="plain" id="motion">Pause motion</button>
     </footer>
   </body>

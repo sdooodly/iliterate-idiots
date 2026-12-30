@@ -2,7 +2,7 @@
 const FALLBACK_BOOKS = [
   ["January", "Sometimes I Lie", "Alice Feeney", "Psychological thriller"],
   ["February", "Recursion", "Blake Crouch", "Science fiction, Thriller"],
-  ["March", "", "", "Memoir", "2027-02-01", "2027-02-07"],
+  ["March", "", "", "Memoir", "2027-02-15", "2027-02-21"],
   ["April", "Into Thin Air", "Jon Krakauer", "Memoir, Adventure"],
   ["May", "The Ocean Would Paint Me Blue", "Zoulfa Katouh", "Young adult, Magical realism"],
   ["June", "", "", "Horror", "2027-05-01", "2027-05-07"],
@@ -180,26 +180,46 @@ function toggle(id, label, ...content) {
   return box;
 }
 
-// The list starts with this month and the next two.
-function renderBooks() {
+// All twelve books. For members each row is also the checkbox for finishing it.
+function renderBooks(note = "", bad = false, month = "") {
+  const list = $("book-list");
+  const hadFocus = month && list.contains(document.activeElement);
+  const user = status === "ready" ? me() : null;
   const now = currentIndex();
-  const all = opened.has("books");
-  const from = Math.min(now, state.books.length - 3);
-  $("all-books").textContent = all ? "Show fewer" : `All ${state.books.length} books`;
-  $("all-books").setAttribute("aria-expanded", String(all));
-  $("book-list").replaceChildren(
-    ...state.books.map((b, i) => {
-      const li = el("li", { className: b.opens ? "choice" : "" },
-        el("span", { className: "month" }, b.month),
-        el("span", { className: "book" },
-          b.book ? el("strong", {}, b.book) : el("em", {}, "Readers' choice, by vote"),
-          b.book && b.author ? el("span", {}, b.author) : null),
-        el("span", { className: "genre" }, b.genre));
-      if (i === now) li.setAttribute("aria-current", "true");
-      li.hidden = !all && (i < from || i > from + 2);
-      return li;
-    })
-  );
+  $("tick-hint").hidden = !user;
+  list.replaceChildren(...state.books.map((b, i) => {
+    const on = Boolean(user) && user.done.includes(b.month);
+    const row = el(user ? "button" : "div", { className: user ? "row tick" : "row" },
+      user ? el("span", { className: "box" }) : null,
+      el("span", { className: "book" },
+        el("strong", {}, b.book || "Readers' choice"),
+        b.book ? el("small", {}, b.author, el("span", { className: "genre" }, `, ${b.genre.toLowerCase()}`))
+          : el("small", {}, `${b.genre}, by vote`)),
+      el("span", { className: "month" }, b.month));
+    if (user) {
+      row.type = "button";
+      row.disabled = !b.book;
+      row.dataset.month = b.month;
+      row.firstElementChild.setAttribute("aria-hidden", "true");
+      row.setAttribute("aria-pressed", String(on));
+      row.addEventListener("click", () => tick(b.month, !on));
+      if (on) row.firstElementChild.innerHTML = '<svg viewBox="0 0 44 32"><path pathLength="1" d="M5 17q4 2 7 9Q20 8 40 3" /></svg>';
+      if (on && b.month === finished) {
+        // The list is redrawn when the save lands, so pick the signature up where it was.
+        row.classList.add("signing");
+        row.style.setProperty("--since", `${Math.round(signedAt - performance.now())}ms`);
+        row.firstElementChild.append(icon("quill", "quill"));
+      }
+    }
+    const li = el("li", { className: b.book ? "" : "choice" }, row);
+    if (i === now) li.setAttribute("aria-current", "true");
+    if (user && b.month === month && note) {
+      li.append(el("div", { className: "after" }, ...[
+        el("p", { className: bad ? "msg bad" : "msg", role: "status" }, note), shareLink(user)].filter(Boolean)));
+    }
+    return li;
+  }));
+  if (hadFocus) list.querySelector(`[data-month="${month}"]`)?.focus({ preventScroll: true });
 }
 
 function linkNote(what) {
@@ -222,7 +242,7 @@ function tick(month, done) {
     if (m) m.done = on ? [...new Set([...m.done, month])] : m.done.filter((x) => x !== month);
   };
   paint(done);
-  renderProgress("Saving…", false, month);
+  redraw("Saving…", false, month);
   waiting++;
   saving = saving.then(async () => {
     const before = state;
@@ -230,12 +250,12 @@ function tick(month, done) {
       await send(payload);
       if (waiting > 1) state = before;
       waiting--;
-      if (!waiting) renderProgress("Saved.", false, month);
+      if (!waiting) redraw("Saved.", false, month);
     } catch (err) {
       waiting--;
       paint(!done);
       finished = "";
-      renderProgress(problem(err), true, month);
+      redraw(problem(err), true, month);
     }
   });
 }
@@ -254,10 +274,16 @@ function shareLink(user) {
   }, "Tell the WhatsApp group");
 }
 
-function renderProgress(note = "", bad = false, focus = "") {
+function redraw(...note) {
   renderHello();
+  renderBooks(...note);
+  renderProgress();
+}
+
+// Everyone in the club, with whoever has read the most first.
+function renderProgress() {
   const box = $("progress-body");
-  const hadFocus = focus && box.contains(document.activeElement);
+  $("sign-out").hidden = !key;
   if (status !== "ready") {
     const text = {
       off: "Progress tracking isn't switched on yet.",
@@ -267,60 +293,22 @@ function renderProgress(note = "", bad = false, focus = "") {
     box.replaceChildren(el("p", { className: "empty" }, text));
     return;
   }
-
-  const user = me();
-  if (!user) {
+  if (!me()) {
     box.replaceChildren(el("p", { className: "empty" }, linkNote("see everyone's progress and tick off your books")));
     return;
   }
-  const parts = [];
-  const swap = el("button", { type: "button", className: "plain" }, "Sign out");
-  swap.addEventListener("click", () => {
-    key = "";
-    finished = "";
-    remember.set("key", "");
-    remember.set("state", "");
-    state = { ...state, me: "", members: [], updates: [], suggestions: [], myVotes: {} };
-    load();
-  });
-  const grid = el("div", { className: "ticks" }), rest = el("div", { className: "ticks" });
-  const nowAt = currentIndex();
-  state.books.forEach((b, i) => {
-    const on = user.done.includes(b.month);
-    const button = el("button", { type: "button", className: "tick", disabled: !b.book },
-      el("span", { className: "box" }),
-      el("span", { className: "name" }, el("small", {}, b.month), b.book || "Not picked yet"));
-    if (on) button.firstElementChild.innerHTML = '<svg viewBox="0 0 44 32"><path pathLength="1" d="M5 17q4 2 7 9Q20 8 40 3" /></svg>';
-    if (on && b.month === finished) {
-      // The list is redrawn when the save lands, so pick the signature up where it was.
-      button.classList.add("signing");
-      button.style.setProperty("--since", `${Math.round(signedAt - performance.now())}ms`);
-      button.firstElementChild.append(icon("quill", "quill"));
-    }
-    button.dataset.month = b.month;
-    button.querySelector(".box").setAttribute("aria-hidden", "true");
-    button.setAttribute("aria-pressed", String(on));
-    button.addEventListener("click", () => tick(b.month, !on));
-    (i === nowAt ? grid : rest).append(button);
-  });
-  parts.push(el("div", { className: "panel" }, ...[
-    el("p", {}, "Finished this month's book? Tap it."),
-    grid,
-    el("p", { className: bad ? "msg bad" : "msg", role: "status" }, note),
-    shareLink(user),
-    toggle("mine", "The rest of my books", rest, swap)].filter(Boolean)));
-
-  // Whoever has read the most comes first.
   const count = (m) => state.books.filter((b) => m.done.includes(b.month)).length;
+  const letters = el("li", { className: "letters" }, el("span", {}),
+    el("span", { className: "dots" }, ...state.books.map((b) => el("i", {}, b.month[0]))), el("span", {}));
+  letters.setAttribute("aria-hidden", "true");
   const rows = [...state.members].sort((a, b) => count(b) - count(a) || a.name.localeCompare(b.name)).map((m) => {
     const dots = el("span", { className: "dots" }, ...state.books.map((b) =>
-      el("i", { className: m.done.includes(b.month) ? "on" : "", title: `${b.month}: ${b.book || "not picked yet"}` }, b.month[0])));
+      el("i", { className: m.done.includes(b.month) ? "on" : "", title: `${b.month}: ${b.book || "not picked yet"}` })));
     dots.setAttribute("aria-hidden", "true");
-    return el("li", {}, el("strong", {}, m.name), dots, el("span", { className: "count" }, `${count(m)} of ${state.books.length}`));
+    return el("li", {}, el("strong", {}, m.name), dots,
+      el("span", { className: "count" }, String(count(m)), el("span", { className: "unseen" }, ` of ${state.books.length} books`)));
   });
-  parts.push(el("h3", {}, state.members.some(count) ? "Top readers" : "Readers"), el("ul", { className: "board" }, ...rows.slice(0, 3)));
-  if (rows.length > 3) parts.push(toggle("everyone", `Everyone else (${rows.length - 3})`, el("ul", { className: "board" }, ...rows.slice(3))));
-
+  const parts = [el("ul", { className: "board" }, letters, ...rows)];
   if (state.updates.length) {
     parts.push(toggle("updates", "Latest updates",
       el("ul", { className: "updates" }, ...state.updates.map((u) => {
@@ -330,7 +318,6 @@ function renderProgress(note = "", bad = false, focus = "") {
       }))));
   }
   box.replaceChildren(...parts);
-  if (hadFocus) box.querySelector(`[data-month="${focus}"]`)?.focus({ preventScroll: true });
 }
 
 function renderVote(note = "") {
@@ -432,9 +419,14 @@ function render(note) {
   renderVote(note);
 }
 
-$("all-books").addEventListener("click", () => {
-  if (!opened.delete("books")) opened.add("books");
-  renderBooks();
+$("sign-out").addEventListener("click", () => {
+  key = "";
+  finished = "";
+  remember.set("key", "");
+  remember.set("state", "");
+  state = { ...state, me: "", members: [], updates: [], suggestions: [], myVotes: {} };
+  load();
+  scrollTo(0, 0);
 });
 
 if (CONFIG.GOODREADS_URL) {
