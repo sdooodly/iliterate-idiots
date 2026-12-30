@@ -1,4 +1,4 @@
-# Iliterate Idiots
+# Iliterate idiots, a book club by Sdoo & Ana
 
 The book club's page: this year's reading list, votes for the readers' choice months, and who's in the club.
 
