@@ -70,24 +70,35 @@ function recall() {
 }
 
 let changes = 0;
+function ask(options = {}) {
+  // Give up after 30 seconds, so nobody is left looking at "Saving…" forever.
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 30000);
+  return fetch(CONFIG.API_URL, { ...options, signal: stop.signal })
+    .then((r) => r.json())
+    .finally(() => clearTimeout(timer));
+}
 async function send(payload) {
   changes++;
   payload = { ...payload, key };
   // text/plain keeps this a simple request, which Apps Script needs.
-  const res = await fetch(CONFIG.API_URL, {
+  const data = await ask({
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
   if (data.error) throw new Error(data.error);
   state = data;
   status = "ready";
   keep();
 }
 
+function announce(text) {
+  $("announce").textContent = text;
+}
+
 function problem(err) {
-  return err instanceof TypeError || err instanceof SyntaxError
+  return err instanceof TypeError || err instanceof SyntaxError || err.name === "AbortError"
     ? "Couldn't reach the sheet. Check your connection and try again."
     : err.message;
 }
@@ -104,6 +115,7 @@ async function submit(form, payload, done) {
   } catch (err) {
     msg.className = "msg bad";
     msg.textContent = problem(err);
+    announce(msg.textContent);
   } finally {
     buttons.forEach((b) => (b.disabled = false));
   }
@@ -128,6 +140,9 @@ function renderCurrent() {
   const next = state.books[now + 1];
   const b = peeking && next ? next : state.books[now];
   const early = Number(state.today.slice(0, 4)) < YEAR;
+  const shown = `${peeking} ${b.month} ${b.book} ${early}`;
+  if ($("current").dataset.shown === shown) return;
+  $("current").dataset.shown = shown;
   $("current").replaceChildren(
     el("p", {}, b === next ? `Next, in ${b.month}` : early ? `First up, ${b.month}` : `Reading in ${b.month}`),
     el("p", { className: "title" }, b.book || `A ${b.genre.toLowerCase()}`),
@@ -214,7 +229,7 @@ function renderBooks(note = "", bad = false, month = "") {
     if (i === now) li.setAttribute("aria-current", "true");
     if (user && b.month === month && note) {
       li.append(el("div", { className: "after" }, ...[
-        el("p", { className: bad ? "msg bad" : "msg", role: "status" }, note), shareLink(user)].filter(Boolean)));
+        el("p", { className: bad ? "msg bad" : "msg" }, note), shareLink(user)].filter(Boolean)));
     }
     return li;
   }));
@@ -274,6 +289,7 @@ function shareLink(user) {
 }
 
 function redraw(...note) {
+  announce(note[0] || "");
   renderHello();
   renderBooks(...note);
   renderProgress();
@@ -319,6 +335,8 @@ function renderProgress() {
   box.replaceChildren(...parts);
 }
 
+// What someone has typed so far, kept so a redraw while they type loses nothing.
+let draft = {};
 function renderVote(note = "") {
   const box = $("vote-body");
   // The next month still waiting for a book. Months that have already passed are skipped.
@@ -379,7 +397,7 @@ function renderVote(note = "") {
   if (!options.length) voteForm.append(el("p", { className: "empty" }, open || closed ? "Nothing was suggested for this vote." : "No suggestions yet. Be the first."));
   if (open && options.length) {
     voteForm.append(
-      el("p", { className: "msg", role: "status" }, note),
+      el("p", { className: "msg" }, note),
       el("button", { type: "submit" }, "Vote"),
       el("p", { className: "hint" }, `Voting as ${user.name}. One vote each, and voting again changes it.`));
     voteForm.addEventListener("submit", (e) => {
@@ -387,6 +405,7 @@ function renderVote(note = "") {
       const f = Object.fromEntries(new FormData(voteForm));
       submit(voteForm, { action: "vote", month: poll.month, id: f.id }, () => {
         render("Vote saved.");
+        announce("Vote saved.");
       });
     });
   }
@@ -395,22 +414,31 @@ function renderVote(note = "") {
     box.replaceChildren(...parts);
     return;
   }
+  const typed = (name, max) => el("input", { name, required: true, maxLength: max, value: draft[name] || "" });
   const suggest = el("form", { className: "panel" },
     el("div", { className: "pair" },
-      el("label", {}, "Title", el("input", { name: "title", required: true, maxLength: 120 })),
-      el("label", {}, "Author", el("input", { name: "author", required: true, maxLength: 80 }))),
-    el("p", { className: "msg", role: "status" }),
+      el("label", {}, "Title", typed("title", 120)),
+      el("label", {}, "Author", typed("author", 80))),
+    el("p", { className: "msg" }),
     el("button", { type: "submit" }, "Suggest book"));
+  suggest.addEventListener("input", (e) => { draft[e.target.name] = e.target.value; });
   suggest.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(suggest));
     submit(suggest, { action: "suggest", month: poll.month, ...f }, () => {
       opened.delete("suggest");
+      draft = {};
       render();
+      announce("Suggestion saved.");
     });
   });
   parts.push(toggle("suggest", "Suggest a book", suggest));
+  const field = box.contains(document.activeElement) && document.activeElement.name;
   box.replaceChildren(...parts);
+  if (field && suggest.elements[field]) {
+    suggest.elements[field].focus({ preventScroll: true });
+    suggest.elements[field].setSelectionRange(999, 999);
+  }
 }
 
 function render(note) {
@@ -443,14 +471,13 @@ function load() {
   render();
   const before = changes;
   const request = key
-    ? fetch(CONFIG.API_URL, {
+    ? ask({
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({ action: "read", key }),
       })
-    : fetch(CONFIG.API_URL);
+    : ask();
   return request
-    .then((r) => r.json())
     .then((data) => {
       if (data.error) throw new Error(data.error);
       badKey = Boolean(data.badKey);

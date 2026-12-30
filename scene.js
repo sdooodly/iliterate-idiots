@@ -36,7 +36,7 @@ const scene = (() => {
     ground = H - 26;
     // The lamp hangs over the current book, just below the greeting on phones.
     const welcome = document.querySelector(".welcome"), current = document.querySelector(".current");
-    const wide = innerWidth >= 768;
+    const wide = innerWidth >= 768 || matchMedia("(min-width: 40rem) and (max-height: 32rem)").matches;
     const c = current.getBoundingClientRect();
     lamp.x = c.left + c.width / 2;
     lamp.y = wide ? H * 0.17 : Math.min(welcome.offsetTop + welcome.offsetHeight + 24, H * 0.56);
@@ -141,7 +141,7 @@ const scene = (() => {
     ctx.fillRect(0, ground, W, H - ground);
 
     const { x, y } = lamp, bulb = y + 13;
-    const reach = Math.min(W * 0.52, 260), pole = x + Math.min(W * 0.39, 210);
+    const reach = Math.min(W * 0.52, 260), pole = Math.min(x + Math.min(W * 0.39, 210), W - 14);
 
     // The light is painted once in layout() and only dimmed or brightened here.
     ctx.globalCompositeOperation = "lighter";
@@ -223,8 +223,12 @@ const scene = (() => {
   }
 
   // Half speed once the pages cover most of the road, to be kind to phone batteries.
+  let loop = 0; // the one pending frame, so pausing or switching tabs can never start a second loop
+  function run() {
+    cancelAnimationFrame(loop);
+    loop = still || document.hidden ? 0 : requestAnimationFrame(frame);
+  }
   function frame(now) {
-    if (still || document.hidden) return;
     if (now - last > (scrollY < H * 0.7 && sharp > 1 ? 0 : 32)) {
       // On a phone that can't keep up, draw fewer pixels at half the rate.
       if (sharp > 1 && last && now - last < 500) {
@@ -238,7 +242,7 @@ const scene = (() => {
       last = now;
       draw(now);
     }
-    requestAnimationFrame(frame);
+    run();
   }
 
   // The quill follows the reader down the margin, leaving an ink line.
@@ -295,12 +299,12 @@ const scene = (() => {
     root.classList.toggle("still", still);
     button.textContent = still ? "Play motion" : "Pause motion";
     if (still) draw(performance.now());
-    else requestAnimationFrame(frame);
+    run();
     follow();
   }
   button.addEventListener("click", () => setStill(!still));
   calm.addEventListener("change", () => setStill(calm.matches));
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !still) requestAnimationFrame(frame); });
+  document.addEventListener("visibilitychange", run);
   addEventListener("scroll", follow, { passive: true });
   let width = 0;
   const resize = () => { layout(); ink(); };

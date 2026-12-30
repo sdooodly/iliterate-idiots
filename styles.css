@@ -29,7 +29,11 @@ h3 { font: inherit; color: var(--red); margin: 0; }
 strong, em, small { font: inherit; }
 p { margin: 0; }
 a { color: inherit; text-underline-offset: 3px; }
-:focus-visible { outline: 3px solid #d98a00; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.page :focus-visible { outline-color: var(--blue); }
+.skip { position: absolute; left: 1rem; top: -4rem; z-index: 5; padding: .7rem 1rem; background: var(--page); color: var(--ink); }
+.skip:focus { top: .5rem; }
+.nojs { padding: 1.25rem; color: var(--cream); }
 [hidden] { display: none !important; }
 .defs, .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 symbol text, .seal { font-family: var(--old); }
@@ -50,7 +54,7 @@ nav a:hover { text-decoration: underline; }
 h1 { font-size: var(--title); color: var(--gold); line-height: .92; }
 .hello { display: flex; align-items: flex-end; min-height: 3.9rem; margin-top: .3rem; font: 400 var(--heading)/1.15 var(--old); color: #fff6dc; text-shadow: 0 0 .5rem rgb(255 205 120 / .75), 0 0 1.4rem rgb(255 184 88 / .55); }
 .quill { display: block; width: 16px; height: 48px; pointer-events: none; transform-origin: 50% 98%; }
-#intro { margin-top: .5rem; max-width: 34ch; }
+#intro { margin-top: .5rem; max-width: 34ch; text-wrap: balance; }
 .current { margin-top: auto; padding: 8.5rem 0 1rem; text-align: center; opacity: var(--fade); display: grid; gap: .1rem; }
 #current { display: grid; gap: .1rem; max-width: 20rem; margin-inline: auto; transition: opacity .35s; }
 #current.dim { opacity: 0; }
@@ -78,11 +82,13 @@ main { position: relative; z-index: 0; max-width: 52rem; margin-inline: auto; pa
 .page::after { content: ""; position: absolute; z-index: -2; inset: 2.6rem 1rem; border-radius: 2rem; background: rgb(255 178 80 / .36); box-shadow: 0 0 2.8rem 1.4rem rgb(255 178 80 / .42); }
 h2 { font-size: var(--heading); color: var(--ink); margin-bottom: 1.1rem; }
 .lead { margin: 0 0 1rem; }
-.leaves { display: flex; justify-content: center; align-items: flex-start; padding: .6rem 0 .4rem; color: #56754c; }
-.leaves svg { width: 2.5rem; height: 3.35rem; overflow: visible; transform-origin: 50% 0; animation: sway 5s ease-in-out infinite alternate; }
-.leaves svg:nth-child(1) { --lean: 32deg; margin-right: -.35rem; animation-delay: -1.7s; }
-.leaves svg:nth-child(2) { --lean: 0deg; width: 3.1rem; height: 4.15rem; z-index: 1; color: #6d8c58; }
-.leaves svg:nth-child(3) { --lean: -32deg; margin-left: -.35rem; animation-delay: -3.1s; }
+.leaves { display: flex; justify-content: center; align-items: center; gap: .1rem; width: min(100%, 22rem); margin: 0 auto; padding: 1.2rem 0; color: var(--gold); }
+.leaves::before, .leaves::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); margin-right: .7rem; }
+.leaves::after { transform: scaleX(-1); margin: 0 0 0 .7rem; }
+.leaves svg { flex: none; width: 1rem; height: 1.35rem; overflow: visible; transform-origin: 50% 0; animation: sway 5s ease-in-out infinite alternate; }
+.leaves svg:nth-child(1) { --lean: 24deg; animation-delay: -1.7s; }
+.leaves svg:nth-child(2) { --lean: 0deg; width: 1.3rem; height: 1.75rem; }
+.leaves svg:nth-child(3) { --lean: -24deg; animation-delay: -3.1s; }
 @keyframes sway { from { transform: rotate(calc(var(--lean) - 3deg)); } to { transform: rotate(calc(var(--lean) + 3deg)); } }
 .still .leaves svg { transform: rotate(var(--lean)); }
 .hint { color: var(--faded); font-size: var(--small); }
@@ -177,7 +183,7 @@ form button:disabled { opacity: .6; }
 .msg.bad { color: var(--red); }
 
 /* The last look back at the road. */
-footer { min-height: 55vh; min-height: 55svh; padding: 0 1.25rem .15rem; display: flex; flex-wrap: wrap; gap: 0 1.5rem; align-items: center; align-content: flex-end; justify-content: center; color: var(--cream); }
+footer { background: linear-gradient(transparent calc(100% - 8rem), rgb(4 9 13 / .8) calc(100% - 3rem)); min-height: 55vh; min-height: 55svh; padding: 0 1.25rem .15rem; display: flex; flex-wrap: wrap; gap: 0 1.5rem; align-items: center; align-content: flex-end; justify-content: center; color: var(--cream); }
 footer a { display: inline-block; padding: .5rem 0; }
 footer .plain, footer .plain:hover { color: var(--cream); }
 
@@ -196,3 +202,12 @@ footer .plain, footer .plain:hover { color: var(--cream); }
 .still *, .still *::before { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media (max-width: 47.99rem) { .row .genre { display: none; } }
+/* A phone held sideways. */
+@media (min-width: 40rem) and (max-height: 32rem) {
+  :root { --title: 3.2rem; --heading: 1.9rem; }
+  .hero { display: grid; grid-template: auto 1fr / 1.2fr 1fr; padding-bottom: 1.6rem; }
+  nav { grid-column: 1 / -1; }
+  .welcome { align-self: center; padding: 0 0 1rem; }
+  .hello { min-height: 0; margin-top: .6rem; }
+  .current { align-self: end; margin: 0; padding: 5rem 0 0; }
+}
