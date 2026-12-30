@@ -76,6 +76,7 @@ section { padding-top: 3.5rem; scroll-margin-top: 0; }
 .option .what { grid-column: 2; }
 .option .what > * { display: block; }
 .option .what span { color: var(--soft); font-size: .92rem; }
+.option .what .why { color: var(--ink); margin-top: .15rem; }
 .option .count { font-variant-numeric: tabular-nums; font-size: .95rem; }
 .option .bar { grid-column: 2 / -1; height: 6px; border-radius: 3px; background: linear-gradient(var(--teal), var(--teal)) 0 / calc(var(--share) * 100%) no-repeat #dcebe6; }
 .pair { display: grid; gap: .9rem; }

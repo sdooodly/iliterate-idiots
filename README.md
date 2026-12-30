@@ -6,9 +6,9 @@ It's plain HTML, CSS and JavaScript. A Google Sheet stores the books, members, p
 
 ## Connect the Google Sheet
 
-1. Make a new Google Sheet. Under **File > Settings**, set the time zone you want vote deadlines to follow.
+1. Open the club's sheet. It needs a **Reading plan 2027** tab (Month, Book, Author, Genre) and a **Book options** tab (Month, Genre, Book, Author, Pages, Why it fits). The script reads both and never changes them. Vote deadlines follow the time zone under **File > Settings**.
 2. Open **Extensions > Apps Script**, delete what's there, and paste in all of `sheet/Code.gs`. Save.
-3. Choose `setup` in the function menu and press **Run**. Approve the permissions. The sheet now has five new tabs.
+3. Choose `setup` in the function menu and press **Run**. Approve the permissions. The sheet now also has **Members**, **Progress**, **Suggestions**, **Votes** and **Vote dates** tabs. Your own tabs stay as they were.
 4. Press **Deploy > New deployment**, choose **Web app**, set **Execute as** to *Me* and **Who has access** to *Anyone*, then deploy.
 5. Copy the web app URL (it ends in `/exec`) into `API_URL` in `config.js`.
 
@@ -36,9 +36,10 @@ In the repo on GitHub: **Settings > Pages**, deploy from a branch, choose `main`
 
 ## Running the club
 
-- **Change a book:** edit the **Books** tab.
-- **Move a vote:** change its **Vote opens** and **Vote closes** dates in the **Books** tab. People can suggest books any time before it closes.
-- **Announce a winner:** type the winning book and author into that month's row in the **Books** tab. Ties are yours to break.
+- **Change a book:** edit the **Reading plan 2027** tab.
+- **Change a vote's shortlist:** edit the **Book options** tab before voting opens. Changing a title later loses its votes.
+- **Move a vote:** change its dates in the **Vote dates** tab. People can suggest books any time before it closes.
+- **Announce a winner:** in **Reading plan 2027**, replace "Readers' choice, by vote" with the winning book and add the author. Ties are yours to break.
 - **Remove a person, suggestion or vote:** delete its row.
 
 Anyone can see the reading list. Names, progress, suggestions and votes only show to people with a personal link. A link works like a password, so whoever has it can act as that member.

@@ -320,7 +320,8 @@ function renderVote(note = "") {
     const row = el("label", { className: "option" });
     if (open) row.append(el("input", { type: "radio", name: "id", value: s.id, required: true, checked: s.id === mine }));
     row.append(el("span", { className: "what" }, el("strong", {}, s.title),
-      el("span", {}, [s.author, `suggested by ${s.by}`].filter(Boolean).join(", "))));
+      el("span", {}, [s.author, s.pages && `${s.pages} pages`, s.by && `suggested by ${s.by}`].filter(Boolean).join(", ")),
+      s.why ? el("span", { className: "why" }, s.why) : null));
     if (open) {
       const bar = el("span", { className: "bar" });
       bar.style.setProperty("--share", s.votes / most);
@@ -344,7 +345,7 @@ function renderVote(note = "") {
   }
   parts.push(voteForm);
   const suggest = el("form", { className: "panel" },
-    el("h3", {}, "Suggest a book"),
+    el("h3", {}, "Suggest another book"),
     el("div", { className: "pair" },
       el("label", {}, "Title", el("input", { name: "title", required: true, maxLength: 120 })),
       el("label", {}, "Author", el("input", { name: "author", required: true, maxLength: 80 }))),

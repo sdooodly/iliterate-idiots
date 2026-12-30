@@ -5,27 +5,24 @@
  */
 const SITE = 'https://sdooodly.github.io/iliterate-idiots/';
 
+// Your own tabs. The script only reads these and never changes them.
+const PLAN = 'Reading plan 2027'; // Month, Book, Author, Genre
+const OPTIONS = 'Book options'; // Month, Genre, Book, Author, Pages, Why it fits
+
+// The tabs setup() adds.
 const TABS = {
-  Books: ['Month', 'Book', 'Author', 'Genre', 'Vote opens', 'Vote closes'],
   Members: ['Name', 'Key (private)', 'Personal link (send only to them)', 'Organizer (type yes)'],
   Progress: ['Name', 'Month finished', 'Ticked on', 'Posted to WhatsApp'],
   Suggestions: ['Id', 'Month', 'Title', 'Author', 'Suggested by'],
+  'Vote dates': ['Month', 'Vote opens', 'Vote closes'],
   Votes: ['Month', 'Name', 'Suggestion id'],
 };
 
-const BOOKS = [
-  ['January', 'Sometimes I Lie', 'Alice Feeney', 'Psychological thriller', '', ''],
-  ['February', 'Recursion', 'Blake Crouch', 'Science fiction, Thriller', '', ''],
-  ['March', '', '', 'Memoir', '2027-02-01', '2027-02-20'],
-  ['April', 'Into Thin Air', 'Jon Krakauer', 'Memoir, Adventure', '', ''],
-  ['May', 'The Ocean Would Paint Me Blue', 'Zoulfa Katouh', 'Young adult, Magical realism', '', ''],
-  ['June', '', '', 'Horror', '2027-05-01', '2027-05-20'],
-  ['July', 'Maus (2 parts)', 'Art Spiegelman', 'Graphic novel, History', '', ''],
-  ['August', 'Anxious People', 'Fredrik Backman', 'Contemporary fiction, Comedy', '', ''],
-  ['September', '', '', 'Bildungsroman', '2027-08-01', '2027-08-20'],
-  ['October', 'The Criminal Mind', 'Dr Duncan Harding', 'Memoir, True crime', '', ''],
-  ['November', 'Red Rising', 'Pierce Brown', 'Fantasy fiction, Dystopia', '', ''],
-  ['December', '', '', 'Satire', '2027-11-01', '2027-11-20'],
+const VOTE_DATES = [
+  ['March', '2027-02-01', '2027-02-20'],
+  ['June', '2027-05-01', '2027-05-20'],
+  ['September', '2027-08-01', '2027-08-20'],
+  ['December', '2027-11-01', '2027-11-20'],
 ];
 
 /** Run once. Makes the tabs. Safe to run again: it never touches a tab that exists. */
@@ -36,7 +33,7 @@ function setup() {
     const sheet = ss.insertSheet(name);
     sheet.appendRow(TABS[name]);
     sheet.setFrozenRows(1);
-    if (name === 'Books') BOOKS.forEach(function (row) { sheet.appendRow(row); });
+    if (name === 'Vote dates') VOTE_DATES.forEach(function (row) { sheet.appendRow(row); });
   });
 }
 
@@ -149,9 +146,29 @@ function isOrganizer(name) {
 }
 
 function books() {
-  return rows('Books').filter(function (r) { return text(r[0]); }).map(function (r) {
-    return { month: text(r[0]), book: text(r[1]), author: text(r[2]), genre: text(r[3]), opens: text(r[4]), closes: text(r[5]) };
+  const dates = rows('Vote dates');
+  return rows(PLAN).filter(function (r) { return text(r[0]); }).map(function (r) {
+    const d = dates.filter(function (x) { return same(x[0], r[0]); })[0] || [];
+    const picked = !/by vote/i.test(text(r[1]));
+    return {
+      month: text(r[0]), book: picked ? text(r[1]) : '', author: picked ? text(r[2]) : '', genre: text(r[3]),
+      opens: text(d[1]), closes: text(d[2]),
+    };
   });
+}
+
+// Everything people can vote on: the shortlist in Book options, then members' own suggestions.
+function choices() {
+  const shortlist = rows(OPTIONS).filter(function (r) { return text(r[0]) && text(r[2]); }).map(function (r) {
+    return {
+      id: 'option: ' + text(r[0]) + ': ' + text(r[2]), month: text(r[0]), title: text(r[2]), author: text(r[3]),
+      pages: text(r[4]), why: text(r[5]), by: '',
+    };
+  });
+  const suggested = rows('Suggestions').filter(function (r) { return text(r[0]); }).map(function (r) {
+    return { id: text(r[0]), month: text(r[1]), title: text(r[2]), author: text(r[3]), pages: '', why: '', by: text(r[4]) };
+  });
+  return shortlist.concat(suggested);
 }
 
 function readState(name) {
@@ -179,11 +196,9 @@ function readState(name) {
         done: progress.filter(function (x) { return same(x[0], r[0]); }).map(function (x) { return text(x[1]); }),
       };
     }),
-    suggestions: rows('Suggestions').filter(function (r) { return text(r[0]); }).map(function (r) {
-      return {
-        id: text(r[0]), month: text(r[1]), title: text(r[2]), author: text(r[3]), by: text(r[4]),
-        votes: votes.filter(function (v) { return same(v[2], r[0]); }).length,
-      };
+    suggestions: choices().map(function (c) {
+      c.votes = votes.filter(function (v) { return text(v[2]) === c.id; }).length;
+      return c;
     }),
   };
 }
@@ -217,7 +232,7 @@ function saveSuggestion(p, by) {
   const title = clean(p.title, 120);
   const author = clean(p.author, 80);
   if (!title || !author) throw new Error('Add a title and an author.');
-  const dupe = rows('Suggestions').some(function (r) { return text(r[1]) === b.month && same(r[2], title); });
+  const dupe = choices().some(function (c) { return c.month === b.month && same(c.title, title); });
   if (dupe) throw new Error('That book is already on the list.');
   tab('Suggestions').appendRow(plain([Utilities.getUuid(), b.month, title, author, by]));
 }
@@ -225,7 +240,7 @@ function saveSuggestion(p, by) {
 function saveVote(p, name) {
   const b = poll(p.month);
   if (today() < b.opens) throw new Error("Voting hasn't opened yet.");
-  const ok = rows('Suggestions').some(function (r) { return text(r[0]) && text(r[0]) === p.id && text(r[1]) === b.month; });
+  const ok = choices().some(function (c) { return c.id === p.id && c.month === b.month; });
   if (!ok) throw new Error('Pick a book from the list.');
   const row = plain([b.month, name, p.id]);
   const i = rows('Votes').findIndex(function (r) { return text(r[0]) === b.month && same(r[1], name); });
