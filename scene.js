@@ -51,45 +51,34 @@ const scene = (() => {
     if (still) draw(performance.now());
   }
 
-  // Soft nested cones, a halo at the bulb and a pool on the road.
+  // A cone, a halo at the bulb and a pool on the road, worked out pixel by pixel.
+  // The speck of noise stops the soft fades from showing as bands.
   const FULL = 1.12;
   const light = document.createElement("canvas");
   function paintLight() {
-    light.width = W;
-    light.height = H;
-    const pen = light.getContext("2d");
-    const { x, y } = lamp, bulb = y + 13, reach = Math.min(W * 0.52, 260);
-    for (let i = 0; i < 10; i++) {
-      const k = 1.06 - i * 0.052, a = 0.04;
-      const g = pen.createLinearGradient(0, bulb, 0, ground);
-      g.addColorStop(0, `rgba(255,214,130,${Math.min(1, a * 2.4 * FULL)})`);
-      g.addColorStop(0.45, `rgba(255,196,104,${a * FULL})`);
-      g.addColorStop(1, `rgba(255,186,92,${a * 0.75 * FULL})`);
-      pen.fillStyle = g;
-      pen.beginPath();
-      pen.moveTo(x - 17 * k, bulb);
-      pen.lineTo(x + 17 * k, bulb);
-      pen.lineTo(x + reach * k, ground);
-      pen.lineTo(x - reach * k, ground);
-      pen.fill();
+    const w = (light.width = Math.max(1, Math.ceil(W / 2))), h = (light.height = Math.max(1, Math.ceil(H / 2)));
+    const pen = light.getContext("2d"), image = pen.createImageData(w, h), px = image.data;
+    const bulb = lamp.y + 13, reach = Math.min(W * 0.56, 285), drop = ground - bulb;
+    const ease = (v) => { const u = Math.min(1, Math.max(0, v)); return u * u * (3 - 2 * u); };
+    for (let j = 0, i = 0; j < h; j++) {
+      const dy = j * 2 - bulb, v = dy / drop;
+      const half = 20 + (reach - 20) * v;
+      const strength = v < 0.4 ? 0.72 - 0.34 * ease(v / 0.4) : 0.38 - 0.1 * (v - 0.4);
+      for (let k = 0; k < w; k++, i += 4) {
+        const dx = k * 2 - lamp.x;
+        const cone = v >= 0 && v <= 1 ? strength * ease((1 - Math.abs(dx) / half) / 0.75) * ease(dy / 5) : 0;
+        const r = Math.hypot(dx, dy);
+        const halo = 0.7 * Math.exp(-r / 17) + 0.2 * ease(1 - r / 170);
+        const pool = 0.5 * ease(1 - Math.hypot(dx / reach, (dy - drop - 9) / 24));
+        const a = 1 - (1 - cone) * (1 - halo) * (1 - pool);
+        if (a < 0.002) continue;
+        px[i] = 255;
+        px[i + 1] = 200 + 28 * halo;
+        px[i + 2] = 112 + 60 * halo;
+        px[i + 3] = a * 255 + Math.random() - 0.5;
+      }
     }
-    const halo = pen.createRadialGradient(x, bulb, 2, x, bulb, 150);
-    halo.addColorStop(0, `rgba(255,232,170,${0.75 * FULL})`);
-    halo.addColorStop(0.25, `rgba(255,205,120,${0.26 * FULL})`);
-    halo.addColorStop(1, "rgba(255,190,100,0)");
-    pen.fillStyle = halo;
-    pen.fillRect(x - 190, bulb - 190, 380, 380);
-    pen.save();
-    pen.translate(x, ground + 9);
-    pen.scale(1, 0.09);
-    const pool = pen.createRadialGradient(0, 0, 0, 0, 0, reach * 1.05);
-    pool.addColorStop(0, `rgba(255,205,120,${0.55 * FULL})`);
-    pool.addColorStop(1, "rgba(255,190,100,0)");
-    pen.fillStyle = pool;
-    pen.beginPath();
-    pen.arc(0, 0, reach * 1.05, 0, TAU);
-    pen.fill();
-    pen.restore();
+    pen.putImageData(image, 0, 0);
   }
 
   const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
