@@ -143,11 +143,11 @@ function renderCurrent() {
   const shown = `${peeking} ${b.month} ${b.book} ${early}`;
   if ($("current").dataset.shown === shown) return;
   $("current").dataset.shown = shown;
+  const page = GOODREADS[b.book.toLowerCase()];
   $("current").replaceChildren(
     el("p", {}, b === next ? `Next, in ${b.month}` : early ? `First up, ${b.month}` : `Reading in ${b.month}`),
-    el("p", { className: "title" }, b.book
-      ? outside(goodreads(b.book, b.author), b.book, `${b.book} on Goodreads`)
-      : `A ${b.genre.toLowerCase()}`),
+    el("p", { className: "title" }, !b.book ? `A ${b.genre.toLowerCase()}`
+      : page ? outside(`https://www.goodreads.com/book/show/${page}`, b.book, `${b.book} on Goodreads`) : b.book),
     el("p", {}, b.book ? b.author : "Picked by the club's vote")
   );
   $("peek").hidden = !next;
@@ -197,15 +197,11 @@ function missed() {
   return last ? state.members.filter((p) => !p.done.includes(last.month)).length / state.members.length : 0;
 }
 
-// Goodreads pages for the books we've picked. Anything else opens a Goodreads search.
+// Goodreads pages for the books we've picked. A book that isn't here just shows its title.
 const GOODREADS = {
   "sometimes i lie": "32326398", "recursion": "42046112", "into thin air": "1898", "the ocean would paint me blue": "242805141",
   "maus (2 parts)": "15195", "anxious people": "49127718", "the criminal mind": "60472836", "red rising": "15839976",
 };
-function goodreads(title, author) {
-  const id = GOODREADS[title.toLowerCase()];
-  return id ? `https://www.goodreads.com/book/show/${id}` : `https://www.goodreads.com/search?q=${encodeURIComponent(`${title} ${author}`)}`;
-}
 function outside(href, text, label) {
   const a = el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
   if (label) a.setAttribute("aria-label", label);
@@ -603,8 +599,7 @@ function renderVote(note = "") {
     const row = el("label", { className: "option" });
     if (open) row.append(el("input", { type: "radio", name: "id", value: s.id, required: true, checked: s.id === mine }));
     row.append(el("span", { className: s.cover ? "what covered" : "what" }, cover(s.cover, "M"), el("strong", {}, s.title),
-      el("span", {}, [s.author, s.pages && `${s.pages} pages`, s.by && `suggested by ${s.by}`].filter(Boolean).join(", "), ". ",
-        outside(goodreads(s.title, s.author), "Goodreads", `${s.title} on Goodreads`)),
+      el("span", {}, [s.author, s.pages && `${s.pages} pages`, s.by && `suggested by ${s.by}`].filter(Boolean).join(", ")),
       s.why ? el("span", { className: "why" }, s.why) : null));
     if (open || closed) {
       const bar = el("span", { className: "bar" });
