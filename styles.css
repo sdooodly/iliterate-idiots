@@ -65,7 +65,7 @@ nav { display: flex; gap: clamp(.5rem, 3vw, 2.2rem); margin-left: -.3rem; }
 @media (max-width: 22rem) { .bar { gap: .3rem; padding-inline: .7rem; } nav { gap: .1rem; } .bar .icon { width: 2.2rem; } .letters { display: none !important; } }
 nav a { padding: .7rem .3rem; text-decoration: none; }
 nav a[aria-current] { color: var(--gold); }
-@media (hover: hover) { nav a:hover, footer a:hover, .icon:hover { color: var(--gold); } button.row:not(:disabled):hover { background: rgb(255 250 240 / .6); } }
+@media (hover: hover) { .found [role="option"]:hover { background: #f7dfa8; } .star:hover { color: var(--red); } nav a:hover, footer a:hover, .icon:hover { color: var(--gold); } button.row:not(:disabled):hover { background: rgb(255 250 240 / .6); } }
 .welcome { padding-top: 1.5rem; text-align: center; }
 h1 { font-size: var(--title); color: var(--gold); line-height: .92; }
 .quill { display: block; width: 16px; height: 48px; pointer-events: none; transform-origin: 50% 98%; }
@@ -196,12 +196,36 @@ form label:not(.option) { display: grid; gap: .25rem; }
 input { font: inherit; }
 input:not([type="radio"]) { color: inherit; width: 100%; padding: .55rem .7rem; border: 1px solid #7b6238; border-radius: 3px; background: #fffaf0; }
 button { font: 500 var(--text)/1.3 Alegreya, Georgia, serif; color: #fff3dc; background: var(--red); border: 0; border-radius: 3px; padding: .65rem 1.2rem; min-height: 2.75rem; cursor: pointer; justify-self: start; text-decoration: none; }
-button:hover, button:disabled { cursor: wait; }
+button:hover { background: #651512; }
+button:disabled { cursor: wait; }
 form button:disabled { opacity: .6; }
 .plain, .plain:hover { background: none; color: var(--red); padding-inline: .4rem; text-decoration: underline; text-underline-offset: 3px; }
 .msg:empty { display: none; }
 .msg { color: var(--blue); }
 .msg.bad { color: var(--red); }
+
+.updates li:last-child { border: 0; }
+/* Stars under a finished book, lined up with its title. */
+.stars { display: flex; align-items: center; padding: 0 .6rem .5rem 2.9rem; }
+.star, .star:hover { min-height: 0; width: 2rem; height: 2rem; padding: 0; background: none; color: var(--faded); line-height: 1; }
+.star.lit { color: var(--red); }
+.club { margin-left: auto; font-size: var(--small); }
+.gave { color: var(--red); }
+.current a { text-decoration: underline; text-decoration-color: rgb(240 193 105 / .55); text-decoration-thickness: 1px; text-underline-offset: .22em; }
+
+.covered { display: grid; grid-template-columns: 3rem 1fr; column-gap: .8rem; align-content: start; }
+.covered > * { grid-column: 2; }
+.covered > .cover { grid-column: 1; grid-row: 1 / span 5; width: 3rem; border-radius: 2px; box-shadow: 0 1px 3px rgb(42 28 17 / .4); }
+.finder { position: relative; }
+.found { position: absolute; z-index: 3; inset: 100% 0 auto; margin: .2rem 0 0; padding: 0; list-style: none; max-height: 19rem; overflow-y: auto; background: #fffaf0; border: 1px solid #7b6238; border-radius: 3px; box-shadow: 0 10px 24px rgb(42 28 17 / .35); }
+.found li { display: flex; align-items: center; gap: .7rem; padding: .45rem .7rem; line-height: 1.25; }
+.found li + li { border-top: 1px solid var(--shade); }
+.found [role="option"] { cursor: pointer; }
+.found [aria-selected="true"] { background: #f7dfa8; }
+.found small { display: block; font-size: var(--small); color: var(--faded); }
+.found .note { color: var(--faded); }
+.thumb { flex: none; width: 2rem; height: 2.9rem; border-radius: 2px; background: var(--shade); overflow: hidden; }
+.thumb .cover { width: 100%; height: 100%; object-fit: cover; }
 
 /* The last look back at the road. */
 footer { padding: 1.6rem 1.25rem .1rem; display: flex; flex-direction: column; align-items: center; color: var(--cream); background: linear-gradient(transparent, rgb(4 9 13 / .82) 60%); }

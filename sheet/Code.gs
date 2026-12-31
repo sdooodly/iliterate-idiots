@@ -11,9 +11,9 @@ const OPTIONS = 'Book options'; // Month, Genre, Book, Author, Pages, Why it fit
 
 // The tabs setup() adds.
 const TABS = {
-  Members: ['Name', 'Key (private)', 'Personal link (send only to them)', 'Organizer (type yes)'],
-  Progress: ['Name', 'Month finished', 'Ticked on', 'Posted to WhatsApp', 'Status'],
-  Suggestions: ['Id', 'Month', 'Title', 'Author', 'Suggested by'],
+  Members: ['Name', 'Key (private)', 'Personal link (send only to them)', 'Organizer (type yes)', 'Goodreads profile (optional)'],
+  Progress: ['Name', 'Month finished', 'Ticked on', 'Posted to WhatsApp', 'Status', 'Stars'],
+  Suggestions: ['Id', 'Month', 'Title', 'Author', 'Suggested by', 'Pages', 'Cover'],
   'Vote dates': ['Month', 'Vote opens', 'Vote closes'],
   Votes: ['Month', 'Name', 'Suggestion id'],
 };
@@ -77,6 +77,8 @@ function doPost(e) {
       const name = findMember(p.key);
       if (!name) throw new Error("Your link doesn't work any more. Ask whoever runs the club for a new one.");
       if (p.action === 'progress') saveProgress(p, name);
+      else if (p.action === 'rate') saveStars(p, name);
+      else if (p.action === 'profile') saveProfile(p, name);
       else if (p.action === 'posted') markPosted(p, name);
       else if (p.action === 'suggest') saveSuggestion(p, name);
       else if (p.action === 'vote') saveVote(p, name);
@@ -166,7 +168,7 @@ function choices() {
     };
   });
   const suggested = rows('Suggestions').filter(function (r) { return text(r[0]); }).map(function (r) {
-    return { id: text(r[0]), month: text(r[1]), title: text(r[2]), author: text(r[3]), pages: '', why: '', by: text(r[4]) };
+    return { id: text(r[0]), month: text(r[1]), title: text(r[2]), author: text(r[3]), pages: text(r[5]), why: '', by: text(r[4]), cover: text(r[6]) };
   });
   return shortlist.concat(suggested);
 }
@@ -183,6 +185,7 @@ function readState(name) {
     me: name,
     myVotes: myVotes,
     steps: true, // tells the page this script understands 'reading'
+    extras: true, // and stars, profiles and covers
     organizer: organizer,
     unposted: !organizer ? [] : progress.filter(function (x) { return text(x[0]) && !text(x[3]) && !isReading(x); }).map(function (x) {
       return { name: text(x[0]), month: text(x[1]) };
@@ -192,8 +195,15 @@ function readState(name) {
     }),
     books: books(),
     members: rows('Members').filter(function (r) { return text(r[0]); }).map(function (r) {
+      const stars = {};
+      progress.forEach(function (x) {
+        const n = Number(text(x[5]));
+        if (same(x[0], r[0]) && !isReading(x) && n >= 1 && n <= 5) stars[text(x[1])] = n;
+      });
       return {
         name: text(r[0]),
+        stars: stars,
+        goodreads: profile(r[4]),
         done: progress.filter(function (x) { return same(x[0], r[0]) && !isReading(x); }).map(function (x) { return text(x[1]); }),
         reading: progress.filter(function (x) { return same(x[0], r[0]) && isReading(x); }).map(function (x) { return text(x[1]); }),
       };
@@ -226,12 +236,45 @@ function saveProgress(p, name) {
   }
   if (i >= 0 && isReading(all[i]) === (status === 'reading')) return;
   if (i >= 0) sheet.deleteRow(i + 2); // so the newest change is always last
-  sheet.getRange(1, 5, 1, 1).setValues([['Status']]);
+  heading('Progress', 5, 'Status');
   sheet.appendRow(plain([name, b.month, today(), '', status]));
 }
 
 function isReading(row) {
   return same(row[4], 'reading');
+}
+
+// 1 to 5 stars for a book this member has finished, or 0 to take them back.
+function saveStars(p, name) {
+  const n = Number(p.stars);
+  if ([0, 1, 2, 3, 4, 5].indexOf(n) < 0) throw new Error('Pick 1 to 5 stars.');
+  const i = rows('Progress').findIndex(function (r) { return same(r[0], name) && text(r[1]) === text(p.month) && !isReading(r); });
+  if (i < 0) throw new Error('Finish the book first, then rate it.');
+  heading('Progress', 6, 'Stars');
+  tab('Progress').getRange(i + 2, 6, 1, 1).setValues([[n || '']]);
+}
+
+// Returns a clean Goodreads profile link, or '' for anything else.
+function profile(v) {
+  const m = text(v).split(/[?#]/)[0].match(/^(?:https?:\/\/)?(?:www\.|m\.)?goodreads\.com\/(user\/show\/\d+[\w.-]*|[A-Za-z0-9_.-]+)\/?$/i);
+  return m ? 'https://www.goodreads.com/' + m[1] : '';
+}
+
+function saveProfile(p, name) {
+  const link = profile(p.url);
+  if (text(p.url) && !link) throw new Error("That doesn't look like a Goodreads profile link.");
+  const i = rows('Members').findIndex(function (r) { return same(r[0], name); });
+  heading('Members', 5, 'Goodreads profile (optional)');
+  tab('Members').getRange(i + 2, 5, 1, 1).setValues([[link]]);
+}
+
+// Tabs made by an older version of this script don't have the newer columns yet.
+function heading(name, column, label) {
+  tab(name).getRange(1, column, 1, 1).setValues([[label]]);
+}
+
+function digits(v, max) {
+  return /^\d+$/.test(text(v)) && text(v).length <= max ? text(v) : '';
 }
 
 // Marks only the updates the organizer was shown, so a tick made meanwhile waits for the next post.
@@ -251,7 +294,9 @@ function saveSuggestion(p, by) {
   if (!title || !author) throw new Error('Add a title and an author.');
   const dupe = choices().some(function (c) { return c.month === b.month && same(c.title, title); });
   if (dupe) throw new Error('That book is already on the list.');
-  tab('Suggestions').appendRow(plain([Utilities.getUuid(), b.month, title, author, by]));
+  heading('Suggestions', 6, 'Pages');
+  heading('Suggestions', 7, 'Cover');
+  tab('Suggestions').appendRow(plain([Utilities.getUuid(), b.month, title, author, by, digits(p.pages, 5), digits(p.cover, 12)]));
 }
 
 function saveVote(p, name) {

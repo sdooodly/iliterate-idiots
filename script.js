@@ -145,7 +145,9 @@ function renderCurrent() {
   $("current").dataset.shown = shown;
   $("current").replaceChildren(
     el("p", {}, b === next ? `Next, in ${b.month}` : early ? `First up, ${b.month}` : `Reading in ${b.month}`),
-    el("p", { className: "title" }, b.book || `A ${b.genre.toLowerCase()}`),
+    el("p", { className: "title" }, b.book
+      ? outside(goodreads(b.book, b.author), b.book, `${b.book} on Goodreads`)
+      : `A ${b.genre.toLowerCase()}`),
     el("p", {}, b.book ? b.author : "Picked by the club's vote")
   );
   $("peek").hidden = !next;
@@ -195,6 +197,27 @@ function missed() {
   return last ? state.members.filter((p) => !p.done.includes(last.month)).length / state.members.length : 0;
 }
 
+// Goodreads pages for the books we've picked. Anything else opens a Goodreads search.
+const GOODREADS = {
+  "sometimes i lie": "32326398", "recursion": "42046112", "into thin air": "1898", "the ocean would paint me blue": "242805141",
+  "maus (2 parts)": "15195", "anxious people": "49127718", "the criminal mind": "60472836", "red rising": "15839976",
+};
+function goodreads(title, author) {
+  const id = GOODREADS[title.toLowerCase()];
+  return id ? `https://www.goodreads.com/book/show/${id}` : `https://www.goodreads.com/search?q=${encodeURIComponent(`${title} ${author}`)}`;
+}
+function outside(href, text, label) {
+  const a = el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
+  if (label) a.setAttribute("aria-label", label);
+  return a;
+}
+
+// The club's average for a book, from members who gave it stars.
+function average(month) {
+  const all = state.members.map((m) => (m.stars || {})[month]).filter(Boolean);
+  return all.length ? { score: (all.reduce((a, b) => a + b, 0) / all.length).toFixed(1), count: all.length } : null;
+}
+
 function icon(id, className) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
@@ -216,12 +239,14 @@ function toggle(id, label, ...content) {
 // All twelve books. For members each row is also the checkbox for finishing it.
 function renderBooks(note = "", bad = false, month = "") {
   const list = $("book-list");
-  const hadFocus = month && list.contains(document.activeElement);
+  const focused = month && list.contains(document.activeElement) ? document.activeElement : null;
+  const back = focused && (focused.dataset.star ? `[data-star="${focused.dataset.star}"]` : `[data-month="${month}"]`);
   const user = status === "ready" ? me() : null;
   const now = currentIndex();
   list.replaceChildren(...state.books.map((b, i) => {
     const step = user ? stepOf(user, b.month) : "";
     const on = step === "finished";
+    const club = user ? average(b.month) : null;
     const row = el(user ? "button" : "div", { className: user ? "row tick" : "row" },
       user ? el("span", { className: "box" }) : null,
       el("span", { className: "book" },
@@ -230,7 +255,8 @@ function renderBooks(note = "", bad = false, month = "") {
           : el("small", {}, `${b.genre}, by vote`)),
       el("span", { className: "side" },
         el("span", { className: "month" }, b.month),
-        step ? el("span", { className: "step" }, step === "reading" ? "Reading" : "Finished") : null));
+        step ? el("span", { className: "step" }, step === "reading" ? "Reading" : "Finished")
+          : club ? el("span", { className: "step" }, `★ ${club.score}`, el("span", { className: "unseen" }, " club rating")) : null));
     if (user) {
       row.type = "button";
       row.disabled = !b.book;
@@ -249,12 +275,30 @@ function renderBooks(note = "", bad = false, month = "") {
     }
     const li = el("li", { className: b.book ? "" : "choice" }, row);
     if (i === now) li.setAttribute("aria-current", "true");
+    if (on && state.extras) li.append(starRow(b, (user.stars || {})[b.month] || 0, club));
     if (user && b.month === month && note) {
       li.append(el("p", { className: bad ? "after msg bad" : "after msg" }, note));
     }
     return li;
   }));
-  if (hadFocus) list.querySelector(`[data-month="${month}"]`)?.focus({ preventScroll: true });
+  if (back) list.querySelector(back)?.focus({ preventScroll: true });
+}
+
+// Five stars under a finished book. Tapping the same star again takes the rating back.
+function starRow(b, mine, club) {
+  const row = el("div", { className: "stars" });
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", `Your stars for ${b.book}`);
+  for (let n = 1; n <= 5; n++) {
+    const star = el("button", { type: "button", className: n <= mine ? "star lit" : "star" }, n <= mine ? "★" : "☆");
+    star.dataset.star = `${b.month}-${n}`;
+    star.setAttribute("aria-label", n === 1 ? "1 star" : `${n} stars`);
+    star.setAttribute("aria-pressed", String(n === mine));
+    star.addEventListener("click", () => rate(b.month, n === mine ? 0 : n));
+    row.append(star);
+  }
+  if (club) row.append(el("span", { className: "club" }, `Club ${club.score}`, el("span", { className: "unseen" }, ` from ${club.count} ${club.count === 1 ? "reader" : "readers"}`)));
+  return row;
 }
 
 function linkNote(what) {
@@ -271,19 +315,8 @@ let signedAt = 0; // when the quill started signing that tick
 // One tap: reading. Two: finished. Three: clear. An older script only knows finished.
 const stepOf = (m, month) => (m.done.includes(month) ? "finished" : (m.reading || []).includes(month) ? "reading" : "");
 const nextStep = (now) => (state.steps ? { "": "reading", reading: "finished", finished: "" }[now] : now ? "" : "finished");
-function tick(month, step) {
-  const before = stepOf(me(), month);
-  finished = step === "finished" ? month : "";
-  signedAt = performance.now();
-  const payload = { action: "progress", month, status: step, done: step === "finished" };
-  const paint = (to) => {
-    const m = me();
-    if (!m) return;
-    m.done = m.done.filter((x) => x !== month);
-    m.reading = (m.reading || []).filter((x) => x !== month);
-    if (to) (to === "finished" ? m.done : m.reading).push(month);
-  };
-  paint(step);
+function queue(payload, paint, undo, note, month) {
+  paint();
   redraw("Saving…", false, month);
   waiting++;
   saving = saving.then(async () => {
@@ -292,14 +325,37 @@ function tick(month, step) {
       await send(payload);
       if (waiting > 1) state = latest;
       waiting--;
-      if (!waiting) redraw(step === "reading" ? "Enjoy! Tap again when you finish." : "Saved.", false, month);
+      if (!waiting) redraw(note(), false, month);
     } catch (err) {
       waiting--;
-      paint(before);
+      undo();
       finished = "";
       redraw(problem(err), true, month);
     }
   });
+}
+
+function tick(month, step) {
+  const before = stepOf(me(), month);
+  const starsBefore = (me().stars || {})[month];
+  finished = step === "finished" ? month : "";
+  signedAt = performance.now();
+  const paint = (to, stars) => {
+    const m = me();
+    if (!m) return;
+    m.done = m.done.filter((x) => x !== month);
+    m.reading = (m.reading || []).filter((x) => x !== month);
+    if (to) (to === "finished" ? m.done : m.reading).push(month);
+    m.stars = { ...m.stars, [month]: stars };
+  };
+  const note = { reading: "Enjoy! Tap again when you finish.", finished: state.extras ? "Well done! How many stars?" : "Saved.", "": "Saved." }[step];
+  queue({ action: "progress", month, status: step, done: step === "finished" }, () => paint(step), () => paint(before, starsBefore), () => note, month);
+}
+
+function rate(month, stars) {
+  const before = (me().stars || {})[month];
+  const paint = (n) => { const m = me(); if (m) m.stars = { ...m.stars, [month]: n || undefined }; };
+  queue({ action: "rate", month, stars }, () => paint(stars), () => paint(before), () => "Saved.", month);
 }
 
 function redraw(...note) {
@@ -337,7 +393,7 @@ function renderProgress() {
       })));
     dots.setAttribute("aria-hidden", "true");
     const mine = m.name === state.me;
-    return el("li", { className: mine ? "you" : "" }, el("strong", {}, m.name, mine ? el("span", { className: "unseen" }, " (you)") : null), dots,
+    return el("li", { className: mine ? "you" : "" }, el("strong", {}, m.goodreads ? outside(m.goodreads, m.name, `${m.name} on Goodreads`) : m.name, mine ? el("span", { className: "unseen" }, " (you)") : null), dots,
       el("span", { className: "count" }, String(count(m)), el("span", { className: "unseen" }, ` of ${state.books.length} books${(m.reading || []).length ? ", reading now" : ""}`)));
   });
   const parts = [el("ul", { className: "board" }, letters, ...rows)];
@@ -345,11 +401,137 @@ function renderProgress() {
     parts.push(toggle("updates", "Latest updates",
       el("ul", { className: "updates" }, ...state.updates.map((u) => {
         const b = state.books.find((x) => x.month === u.month);
-        return el("li", {}, el("span", {}, el("strong", {}, u.name), ` ${u.reading ? "started" : "finished"} ${b && b.book ? b.book : `the ${u.month} book`}`),
+        const who = state.members.find((m) => m.name === u.name);
+        const stars = u.reading || !who ? 0 : (who.stars || {})[u.month] || 0;
+        return el("li", {}, el("span", {}, el("strong", {}, u.name), ` ${u.reading ? "started" : "finished"} ${b && b.book ? b.book : `the ${u.month} book`}`,
+          stars ? el("span", { className: "gave" }, " " + "★".repeat(stars), el("span", { className: "unseen" }, ` ${stars} of 5 stars`)) : null),
           u.on ? el("span", { className: "hint" }, nice(u.on)) : null);
       }))));
   }
+  if (state.extras) parts.push(toggle("profile", "Your Goodreads profile", profileForm()));
   box.replaceChildren(...parts);
+}
+
+let link = null; // a profile link being typed, kept across redraws
+function profileForm() {
+  const saved = me().goodreads || "";
+  const input = el("input", { name: "url", type: "text", inputMode: "url", maxLength: 200, autocomplete: "off", placeholder: "goodreads.com/yourname", value: link ?? saved });
+  const form = el("form", { className: "panel" },
+    el("label", {}, "Link to your profile", input),
+    el("p", { className: "hint" }, "Your name on the board will open it. Only members can see it. Leave it empty to remove it."),
+    el("p", { className: "msg" }),
+    el("button", { type: "submit" }, "Save"));
+  input.addEventListener("input", () => { link = input.value; });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submit(form, { action: "profile", url: input.value.trim() }, () => {
+      link = null;
+      opened.delete("profile");
+      renderProgress();
+      announce("Profile saved.");
+    });
+  });
+  return form;
+}
+
+function cover(id, size) {
+  if (!/^\d+$/.test(id || "")) return null;
+  const img = el("img", { className: "cover", alt: "", loading: "lazy", src: `https://covers.openlibrary.org/b/id/${id}-${size}.jpg` });
+  img.addEventListener("error", () => img.remove());
+  return img;
+}
+
+// Book search from Open Library: free, and no account or key needed. Typing by hand always works too.
+async function findBooks(words, signal) {
+  const fields = "title,author_name,first_publish_year,cover_i,number_of_pages_median";
+  const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(words)}&fields=${fields}&limit=15`, { signal });
+  if (!res.ok) throw new Error("search failed");
+  const seen = new Set();
+  return (await res.json()).docs
+    .filter((d) => d.title && d.author_name && !/^(summary|workbook|work book|study guide|analysis|conversation starters)\b/i.test(d.title))
+    .map((d) => ({
+      title: d.title.slice(0, 120), author: d.author_name[0].slice(0, 80), year: d.first_publish_year || "",
+      cover: d.cover_i > 0 ? String(d.cover_i) : "", pages: d.number_of_pages_median ? String(d.number_of_pages_median) : "",
+    }))
+    .filter((b) => {
+      const id = `${b.title}|${b.author}`.toLowerCase();
+      return !seen.has(id) && seen.add(id);
+    })
+    .slice(0, 5);
+}
+
+function bookFinder(input, choose) {
+  const list = el("ul", { className: "found", id: "found", hidden: true });
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", "Books found");
+  for (const [k, v] of Object.entries({ role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": "found" })) input.setAttribute(k, v);
+  let timer = 0, search = null, at = -1;
+  const close = () => {
+    clearTimeout(timer);
+    search?.abort();
+    list.hidden = true;
+    at = -1;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  };
+  const mark = (n) => {
+    const rows = [...list.children].filter((r) => r.pick);
+    at = (n + rows.length) % rows.length;
+    rows.forEach((r, i) => r.setAttribute("aria-selected", String(i === at)));
+    rows[at].scrollIntoView({ block: "nearest" });
+    input.setAttribute("aria-activedescendant", rows[at].id);
+  };
+  const show = (...rows) => {
+    list.replaceChildren(...rows);
+    list.hidden = false;
+    at = -1;
+    input.removeAttribute("aria-activedescendant");
+    input.setAttribute("aria-expanded", "true");
+  };
+  const line = (text) => {
+    const li = el("li", { className: "note" }, text);
+    li.setAttribute("role", "presentation");
+    return li;
+  };
+  input.addEventListener("input", () => {
+    close();
+    const words = input.value.trim();
+    if (words.length < 3) return;
+    timer = setTimeout(async () => {
+      search = new AbortController();
+      const mine = search;
+      show(line("Searching…"));
+      try {
+        const books = await findBooks(words, mine.signal);
+        if (mine.signal.aborted) return;
+        announce(books.length ? `${books.length} books found` : "No books found");
+        if (!books.length) return show(line("No match. You can still type it in yourself."));
+        show(...books.map((b, i) => {
+          const li = el("li", { id: `found-${i}` }, el("span", { className: "thumb" }, cover(b.cover, "S")),
+            el("span", {}, b.title, el("small", {}, [b.author, b.year].filter(Boolean).join(", "))));
+          li.setAttribute("role", "option");
+          li.setAttribute("aria-selected", "false");
+          li.pick = () => { choose(b); close(); };
+          // mousedown, so the choice lands before the field loses focus
+          li.addEventListener("mousedown", (e) => e.preventDefault());
+          li.addEventListener("click", li.pick);
+          return li;
+        }));
+      } catch {
+        if (!mine.signal.aborted) show(line("Search isn't working right now. You can still type it in yourself."));
+      }
+    }, 450);
+  });
+  input.addEventListener("keydown", (e) => {
+    const rows = [...list.children].filter((r) => r.pick);
+    if (e.key === "Escape" && !list.hidden) { e.preventDefault(); close(); }
+    else if (list.hidden || !rows.length) return;
+    else if (e.key === "ArrowDown") { e.preventDefault(); mark(at + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); mark(at < 0 ? -1 : at - 1); }
+    else if (e.key === "Enter" && at >= 0) { e.preventDefault(); rows[at].pick(); }
+  });
+  input.addEventListener("blur", close);
+  return el("div", { className: "finder" }, el("label", {}, "Title", input), list);
 }
 
 // What someone has typed so far, kept so a redraw while they type loses nothing.
@@ -396,8 +578,9 @@ function renderVote(note = "") {
   options.forEach((s) => {
     const row = el("label", { className: "option" });
     if (open) row.append(el("input", { type: "radio", name: "id", value: s.id, required: true, checked: s.id === mine }));
-    row.append(el("span", { className: "what" }, el("strong", {}, s.title),
-      el("span", {}, [s.author, s.pages && `${s.pages} pages`, s.by && `suggested by ${s.by}`].filter(Boolean).join(", ")),
+    row.append(el("span", { className: s.cover ? "what covered" : "what" }, cover(s.cover, "M"), el("strong", {}, s.title),
+      el("span", {}, [s.author, s.pages && `${s.pages} pages`, s.by && `suggested by ${s.by}`].filter(Boolean).join(", "), ". ",
+        outside(goodreads(s.title, s.author), "Goodreads", `${s.title} on Goodreads`)),
       s.why ? el("span", { className: "why" }, s.why) : null));
     if (open || closed) {
       const bar = el("span", { className: "bar" });
@@ -431,18 +614,30 @@ function renderVote(note = "") {
     box.replaceChildren(...parts);
     return;
   }
-  const typed = (name, max) => el("input", { name, required: true, maxLength: max, value: draft[name] || "" });
+  const typed = (name, max, more = {}) => el("input", { name, required: true, maxLength: max, value: draft[name] || "", ...more });
+  const author = typed("author", 80);
+  const title = typed("title", 120, { autocomplete: "off", placeholder: "Start typing to search" });
+  const finder = bookFinder(title, (book) => {
+    draft = { ...book };
+    title.value = book.title;
+    author.value = book.author;
+  });
   const suggest = el("form", { className: "panel" },
     el("div", { className: "pair" },
-      el("label", {}, "Title", typed("title", 120)),
-      el("label", {}, "Author", typed("author", 80))),
+      finder,
+      el("label", {}, "Author", author)),
     el("p", { className: "msg" }),
     el("button", { type: "submit" }, "Suggest book"));
-  suggest.addEventListener("input", (e) => { draft[e.target.name] = e.target.value; });
+  suggest.addEventListener("input", (e) => {
+    draft[e.target.name] = e.target.value;
+    // The cover and page count belong to the book that was picked, not to an edited one.
+    delete draft.cover;
+    delete draft.pages;
+  });
   suggest.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(suggest));
-    submit(suggest, { action: "suggest", month: poll.month, ...f }, () => {
+    submit(suggest, { action: "suggest", month: poll.month, ...f, cover: draft.cover, pages: draft.pages }, () => {
       draft = {};
       render();
       announce("Suggestion saved.");
