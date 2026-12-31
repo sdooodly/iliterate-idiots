@@ -408,30 +408,7 @@ function renderProgress() {
           u.on ? el("span", { className: "hint" }, nice(u.on)) : null);
       }))));
   }
-  if (state.extras) parts.push(toggle("profile", "Your Goodreads profile", profileForm()));
   box.replaceChildren(...parts);
-}
-
-let link = null; // a profile link being typed, kept across redraws
-function profileForm() {
-  const saved = me().goodreads || "";
-  const input = el("input", { name: "url", type: "text", inputMode: "url", maxLength: 200, autocomplete: "off", placeholder: "goodreads.com/yourname", value: link ?? saved });
-  const form = el("form", { className: "panel" },
-    el("label", {}, "Link to your profile", input),
-    el("p", { className: "hint" }, "Your name on the board will open it. Only members can see it. Leave it empty to remove it."),
-    el("p", { className: "msg" }),
-    el("button", { type: "submit" }, "Save"));
-  input.addEventListener("input", () => { link = input.value; });
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    submit(form, { action: "profile", url: input.value.trim() }, () => {
-      link = null;
-      opened.delete("profile");
-      renderProgress();
-      announce("Profile saved.");
-    });
-  });
-  return form;
 }
 
 function cover(id, size) {
