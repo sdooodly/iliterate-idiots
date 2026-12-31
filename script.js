@@ -570,11 +570,14 @@ function renderVote(note = "") {
   const closed = state.today > poll.closes;
   const open = !closed && state.today >= poll.opens;
   const [from, to] = [nice(poll.opens), nice(poll.closes)];
-  const dates = from.split(" ")[1] === to.split(" ")[1] ? `${from.split(" ")[0]} to ${to}` : `${from} to ${to}`;
+  // "15 to 21 February", or "28 February to 5 March" when the week crosses into a new month.
+  const week = `${poll.opens.slice(0, 7) === poll.closes.slice(0, 7) ? from.split(" ")[0] : from} to ${to}`;
+  const kind = poll.genre.toLowerCase().replace(/^horror$/, "horror book");
+  const question = `Which ${kind} should we read in ${poll.month}?`;
   const heading = el("p", { className: "lead" },
     closed ? `Voting for ${poll.month} has closed. The winner goes on the reading list soon.`
-      : open ? `Vote now for the book we'll all read in ${poll.month}! Voting is open from ${dates}.`
-      : `Suggest books for ${poll.month} now! Voting is open from ${dates}.`);
+      : open ? `${question} Vote by ${to}.`
+      : `${question} Add your suggestion now, then vote from ${week}.`);
 
   if (status !== "ready") {
     const text = {
