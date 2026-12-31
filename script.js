@@ -70,6 +70,7 @@ function recall() {
 }
 
 let changes = 0;
+let sending = 0;
 function ask(options = {}) {
   // Give up after 30 seconds, so nobody is left looking at "Saving…" forever.
   const stop = new AbortController();
@@ -80,13 +81,14 @@ function ask(options = {}) {
 }
 async function send(payload) {
   changes++;
+  sending++;
   payload = { ...payload, key };
   // text/plain keeps this a simple request, which Apps Script needs.
   const data = await ask({
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify(payload),
-  });
+  }).finally(() => { sending--; });
   if (data.error) throw new Error(data.error);
   state = data;
   status = "ready";
@@ -695,11 +697,14 @@ if (CONFIG.GOODREADS_URL) {
   $("goodreads").firstElementChild.href = CONFIG.GOODREADS_URL;
 }
 
-function load() {
+let checked = 0; // when the sheet was last asked
+function load(again) {
   if (!connected) return render();
-  status = recall() ? "ready" : "loading";
+  checked = Date.now();
+  if (!again) status = recall() ? "ready" : "loading";
   const fromMemory = status === "ready";
-  render();
+  if (!again) render();
+  const who = key;
   const before = changes;
   const request = key
     ? ask({
@@ -711,6 +716,7 @@ function load() {
   return request
     .then((data) => {
       if (data.error) throw new Error(data.error);
+      if (who !== key || (again && inUse())) return;
       badKey = Boolean(data.badKey);
       // If something was saved while this was loading, that answer is the newer one.
       if (changes !== before && !badKey) return;
@@ -727,5 +733,16 @@ function load() {
     });
 }
 
+// Someone is typing, choosing or saving, so the page shouldn't change under them.
+function inUse() {
+  const choice = document.querySelector("#vote input:checked");
+  return sending || waiting || Object.values(draft).some(Boolean) || document.activeElement.matches("input")
+    || (choice && !Object.values(state.myVotes).includes(choice.value));
+}
+
+// A tab left open catches up with the sheet when someone comes back to it.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && status !== "loading" && Date.now() - checked > 20000 && !inUse()) load(true);
+});
 window.addEventListener("hashchange", () => { if (takeKey()) load(); });
 load();
