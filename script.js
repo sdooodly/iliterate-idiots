@@ -435,29 +435,72 @@ function profileForm() {
 }
 
 function cover(id, size) {
-  if (!/^\d+$/.test(id || "")) return null;
-  const img = el("img", { className: "cover", alt: "", loading: "lazy", src: `https://covers.openlibrary.org/b/id/${id}-${size}.jpg` });
+  return /^\d+$/.test(id || "") ? art(`https://covers.openlibrary.org/b/id/${id}-${size}.jpg`) : null;
+}
+function art(src) {
+  const img = el("img", { className: "cover", alt: "", loading: "lazy", src });
   img.addEventListener("error", () => img.remove());
   return img;
 }
 
-// Book search from Open Library: free, and no account or key needed. Typing by hand always works too.
-async function findBooks(words, signal) {
+// Book search. Open Library goes first. If it's slow or down, Apple Books is asked too, and the first
+// good answer wins. Both are free and need no key, and typing a book in by hand always works.
+const JUNK = /^(summary|analysis|conversation starters)\b|\b(work ?book|study guide|teaching guide|book analysis|erotica)\b/i;
+const searches = new Map(); // answers already seen, so going back a letter is instant
+
+async function openLibrary(words, signal) {
   const fields = "title,author_name,first_publish_year,cover_i,number_of_pages_median";
-  const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(words)}&fields=${fields}&limit=15`, { signal });
+  const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(words)}&fields=${fields}&limit=12`, { signal });
   if (!res.ok) throw new Error("search failed");
+  return (await res.json()).docs.map((d) => ({
+    title: d.title, author: d.author_name && d.author_name[0], year: d.first_publish_year || "",
+    cover: d.cover_i > 0 ? String(d.cover_i) : "", pages: d.number_of_pages_median ? String(d.number_of_pages_median) : "",
+  }));
+}
+
+async function appleBooks(words, signal) {
+  const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(words)}&media=ebook&limit=12`, { signal });
+  if (!res.ok) throw new Error("search failed");
+  return (await res.json()).results.map((d) => ({ title: d.trackName, author: d.artistName, year: "", cover: "", pages: "", art: d.artworkUrl60 }));
+}
+
+function tidy(books) {
   const seen = new Set();
-  return (await res.json()).docs
-    .filter((d) => d.title && d.author_name && !/^(summary|workbook|work book|study guide|analysis|conversation starters)\b/i.test(d.title))
-    .map((d) => ({
-      title: d.title.slice(0, 120), author: d.author_name[0].slice(0, 80), year: d.first_publish_year || "",
-      cover: d.cover_i > 0 ? String(d.cover_i) : "", pages: d.number_of_pages_median ? String(d.number_of_pages_median) : "",
-    }))
-    .filter((b) => {
-      const id = `${b.title}|${b.author}`.toLowerCase();
-      return !seen.has(id) && seen.add(id);
-    })
-    .slice(0, 5);
+  return books.filter((b) => {
+    if (!b.title || !b.author || JUNK.test(b.title)) return false;
+    const id = `${b.title}|${b.author}`.toLowerCase();
+    return !seen.has(id) && seen.add(id);
+  }).slice(0, 5).map((b) => ({ ...b, title: b.title.slice(0, 120), author: b.author.slice(0, 80) }));
+}
+
+function findBooks(words, signal) {
+  const id = words.toLowerCase();
+  if (searches.has(id)) return Promise.resolve(searches.get(id));
+  return new Promise((resolve, reject) => {
+    let left = 2, answered = false, asked = false;
+    const answer = (books) => {
+      if (books.length) {
+        asked = true;
+        searches.set(id, books);
+        return resolve(books);
+      }
+      answered = true;
+      failed();
+    };
+    const failed = () => {
+      left--;
+      if (!left) return answered ? resolve([]) : reject(new Error("search failed"));
+      backup();
+    };
+    const backup = () => {
+      if (asked || signal.aborted) return;
+      asked = true;
+      appleBooks(words, signal).then(tidy).then(answer).catch(failed);
+    };
+    openLibrary(words, signal).then(tidy).then(answer).catch(failed);
+    setTimeout(backup, 900);
+    setTimeout(() => (answered ? resolve([]) : reject(new Error("search failed"))), 8000);
+  });
 }
 
 function bookFinder(input, choose) {
@@ -466,6 +509,10 @@ function bookFinder(input, choose) {
   list.setAttribute("aria-label", "Books found");
   for (const [k, v] of Object.entries({ role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": "found" })) input.setAttribute(k, v);
   let timer = 0, search = null, at = -1;
+  // Open the connection as soon as someone taps the field, so the first search has a head start.
+  input.addEventListener("focus", () => {
+    if (!document.querySelector('link[rel="preconnect"]')) document.head.append(el("link", { rel: "preconnect", href: "https://openlibrary.org", crossOrigin: "anonymous" }));
+  });
   const close = () => {
     clearTimeout(timer);
     search?.abort();
@@ -507,7 +554,7 @@ function bookFinder(input, choose) {
         announce(books.length ? `${books.length} books found` : "No books found");
         if (!books.length) return show(line("No match. You can still type it in yourself."));
         show(...books.map((b, i) => {
-          const li = el("li", { id: `found-${i}` }, el("span", { className: "thumb" }, cover(b.cover, "S")),
+          const li = el("li", { id: `found-${i}` }, el("span", { className: "thumb" }, b.art ? art(b.art) : cover(b.cover, "S")),
             el("span", {}, b.title, el("small", {}, [b.author, b.year].filter(Boolean).join(", "))));
           li.setAttribute("role", "option");
           li.setAttribute("aria-selected", "false");
@@ -520,7 +567,7 @@ function bookFinder(input, choose) {
       } catch {
         if (!mine.signal.aborted) show(line("Search isn't working right now. You can still type it in yourself."));
       }
-    }, 450);
+    }, 300);
   });
   input.addEventListener("keydown", (e) => {
     const rows = [...list.children].filter((r) => r.pick);
@@ -618,7 +665,7 @@ function renderVote(note = "") {
   const author = typed("author", 80);
   const title = typed("title", 120, { autocomplete: "off", placeholder: "Start typing to search" });
   const finder = bookFinder(title, (book) => {
-    draft = { ...book };
+    draft = { title: book.title, author: book.author, cover: book.cover, pages: book.pages };
     title.value = book.title;
     author.value = book.author;
   });

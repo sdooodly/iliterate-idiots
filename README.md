@@ -11,5 +11,5 @@ A small site for our book club: https://sdooodly.github.io/iliterate-idiots/
 **Tech**
 - HTML, CSS and JavaScript
 - Google Sheets and Apps Script (`sheet/Code.gs`) for data
-- Open Library for book search and covers
+- Open Library for book search and covers, with Apple Books as a backup
 - GitHub Pages for hosting
